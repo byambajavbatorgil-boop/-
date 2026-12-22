@@ -59,9 +59,24 @@
       margin-bottom: 12px;
     }
 
-    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 10px; cursor: pointer; }
     .brand h1 { margin: 0; font-size: 18px; color: var(--gold); letter-spacing: 0.3px; }
     .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+
+    .avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 999px;
+      object-fit: cover;
+      border: 2px solid var(--gold);
+      background: var(--surface-2);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      color: var(--gold);
+      flex-shrink: 0;
+    }
+    .avatar.lg { width: 76px; height: 76px; font-size: 28px; }
 
     .pill {
       background: var(--gold-soft);
@@ -110,7 +125,7 @@
       overflow: hidden;
       border: 2px solid rgba(230, 184, 76, 0.45);
       box-shadow: inset 0 0 0 2px rgba(37, 99, 235, 0.35);
-      height: 310px;
+      height: 300px;
       background: #0d1017;
       touch-action: manipulation;
     }
@@ -167,6 +182,7 @@
     .stat .lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
     .controls { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+    .controls .span-2 { grid-column: span 2; }
 
     button {
       border: 1px solid var(--border);
@@ -182,6 +198,21 @@
     button.gold { background: var(--gold); border-color: transparent; color: #111318; }
     button.sm { padding: 6px 10px; font-size: 12px; border-radius: 9px; }
     button:active { transform: scale(0.98); }
+
+    input[type="text"], input[type="email"] {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 14px;
+      margin-bottom: 10px;
+      outline: none;
+    }
+    input[type="text"]:focus, input[type="email"]:focus {
+      border-color: var(--gold);
+    }
 
     .progress-wrap {
       background: #0d1017;
@@ -225,8 +256,19 @@
       background: var(--surface-2);
       margin-bottom: 6px;
       font-size: 13px;
+      cursor: pointer;
+      border: 1px solid transparent;
     }
-    .lb-row.me { border: 1px solid var(--gold); }
+    .lb-row:hover { border-color: rgba(230, 184, 76, 0.4); }
+    .lb-row.me { border-color: var(--gold); }
+    .lb-user { display: flex; align-items: center; gap: 10px; }
+
+    .profile-head {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 12px;
+    }
 
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
@@ -254,25 +296,46 @@
     }
     .nav-btn.active { color: var(--gold); background: var(--gold-soft); border-radius: 10px; }
 
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1200;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--gold);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.6);
+    }
+
     .toast { margin-top: 8px; font-size: 12px; color: var(--gold); min-height: 18px; }
   </style>
 </head>
 <body>
   <div class="app">
     <header class="header">
-      <div class="brand">
-        <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
-          <rect x="2" y="2" width="32" height="32" rx="9" fill="#1b2640" stroke="#e6b84c" stroke-width="1.8"/>
-          <path d="M18 7l5 5-5 5-5-5zm0 12l5 5-5 5-5-5z" fill="none" stroke="#e6b84c" stroke-width="1.6"/>
-        </svg>
+      <div class="brand" id="openMyProfileBtn" title="Миний профайл">
+        <div id="headerAvatarWrap"></div>
         <div>
-          <h1>Талын Эзэн</h1>
+          <h1 id="headerName">Талын Эзэн</h1>
           <p id="statusSub">Бэлэн • Горим: Алхалт</p>
         </div>
       </div>
       <span class="pill" id="streakPill">🔥 0 хоног</span>
     </header>
 
+    <!-- 1. ГАЗАР -->
     <section id="tab-land" class="tab-panel active">
       <div class="card">
         <div class="card-title">
@@ -286,8 +349,7 @@
           <div class="stat"><div class="val" id="distStat">0.0 км</div><div class="lbl">Замнал</div></div>
         </div>
         <div class="controls">
-          <button class="gold" id="toggleTrackBtn">Эхлэх</button>
-          <button class="primary" id="autoLoopBtn">Авто тойрог</button>
+          <button class="gold span-2" id="toggleTrackBtn">Эхлэх</button>
           <button id="gpsBtn">GPS төвлөрүүлэх</button>
           <button id="themeMapBtn">Энгийн зураг</button>
         </div>
@@ -295,6 +357,7 @@
       </div>
     </section>
 
+    <!-- 2. ЭЗЭНТ ГҮРЭН -->
     <section id="tab-empire" class="tab-panel">
       <div class="card">
         <div class="card-title"><span>Эзэнт гүрний тойм</span><span id="empireRank">Хээрийн отог</span></div>
@@ -313,6 +376,7 @@
       </div>
     </section>
 
+    <!-- 3. ТУЛГА -->
     <section id="tab-hearth" class="tab-panel">
       <div class="card">
         <div class="card-title"><span>Тулганы гал (Streak)</span><span id="streakText">0 өдөр</span></div>
@@ -333,13 +397,14 @@
       </div>
     </section>
 
+    <!-- 4. САМБАР & ПРОФАЙЛ -->
     <section id="tab-board" class="tab-panel">
       <div class="card">
         <div class="lb-head">
           <div class="card-title" style="margin:0;"><span>Ангиллын самбар</span></div>
-          <button class="sm" id="refreshBoardBtn">Шинэчлэх</button>
+          <button class="sm" id="editProfileFromBoardBtn">Миний профайл</button>
         </div>
-        <p class="sub-note" id="lbMeta" style="margin-bottom:8px;">Улаанбаатар бүс • Эх сурвалж: шалгаж байна</p>
+        <p class="sub-note" id="lbMeta" style="margin-bottom:8px;">Нэр дээр дарж тухайн хүний профайл болон шагналуудыг үзнэ үү.</p>
         <div class="lb-tabs">
           <button class="lb-tab active" data-cat="area">Нийт газар</button>
           <button class="lb-tab" data-cat="walk">Алхалт</button>
@@ -349,6 +414,58 @@
         <div id="lbList"></div>
       </div>
     </section>
+  </div>
+
+  <!-- НЭВТРЭХ / ПРОФАЙЛ ҮҮСГЭХ MODAL -->
+  <div class="modal-backdrop" id="authModal">
+    <div class="modal">
+      <div class="card-title">
+        <span id="authTitle">Талын Эзэнд нэвтрэх</span>
+        <button class="sm" id="closeAuthBtn">✕</button>
+      </div>
+      <div class="profile-head">
+        <div id="authAvatarPreview"></div>
+        <div style="flex:1;">
+          <p class="sub-note" style="margin-bottom:8px;">Галерейгаас профайл зургаа сонгож солих боломжтой.</p>
+          <input type="file" id="avatarInput" accept="image/*" style="display:none;" />
+          <button class="sm" id="pickAvatarBtn">📷 Галерейгаас зураг сонгох</button>
+        </div>
+      </div>
+      <label class="sub-note">Нэр (заавал)</label>
+      <input type="text" id="profileNameInput" placeholder="Жишээ: Бат-Оргил" maxlength="24" />
+      <label class="sub-note">И-мэйл (сонголтоор)</label>
+      <input type="email" id="profileEmailInput" placeholder="example@mail.com" />
+      <button class="gold" style="width:100%;" id="saveProfileBtn">Хадгалах & Нэвтрэх</button>
+    </div>
+  </div>
+
+  <!-- БУСДЫН ПРОФАЙЛ ХАРАХ MODAL -->
+  <div class="modal-backdrop" id="viewProfileModal">
+    <div class="modal">
+      <div class="card-title">
+        <span id="vpRankTitle">Тоглогчийн профайл</span>
+        <button class="sm" id="closeVpBtn">✕</button>
+      </div>
+      <div class="profile-head">
+        <div id="vpAvatarWrap"></div>
+        <div>
+          <h3 id="vpName" style="margin:0;color:var(--gold);">—</h3>
+          <p class="sub-note" id="vpEmail">—</p>
+        </div>
+      </div>
+      <div class="stats-grid" style="grid-template-columns: repeat(2, 1fr);">
+        <div class="stat"><div class="val" id="vpArea">0.00 км²</div><div class="lbl">Нийт газар</div></div>
+        <div class="stat"><div class="val" id="vpStreak">0 хоног</div><div class="lbl">Тулганы гал</div></div>
+      </div>
+      <div class="stats-grid" style="margin-top:8px;">
+        <div class="stat"><div class="val" id="vpWalk">0.0 км</div><div class="lbl">Алхалт</div></div>
+        <div class="stat"><div class="val" id="vpRun">0.0 км</div><div class="lbl">Гүйлт</div></div>
+        <div class="stat"><div class="val" id="vpBike">0.0 км</div><div class="lbl">Дугуй</div></div>
+      </div>
+      <div class="ulzii-divider"></div>
+      <div class="card-title" style="margin-bottom:4px;"><span>Авсан шагналууд</span></div>
+      <div class="badge-row" id="vpBadges"></div>
+    </div>
   </div>
 
   <nav class="bottom-nav" aria-label="Үндсэн цэс">
@@ -363,23 +480,51 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7/turf.min.js" crossorigin="anonymous"></script>
   <script>
-    const STORAGE_KEY = 'taliin_ezen_state_v1';
-    const LB_CACHE_KEY = 'taliin_ezen_leaderboard_cache_v1';
+    const STORAGE_KEY = 'taliin_ezen_state_v2';
     const CENTER = [47.8864, 106.9057];
 
-    const LEADERBOARD_SOURCES = [
-      './leaderboard.json',
-      'https://raw.githubusercontent.com/byambajavbatorgil-boop/Taliin-ezen/main/leaderboard.json'
+    // Гадны backend-гүй туршилтын тоглогчид (дараа нь Firebase-аар солиход бэлэн бүтэц)
+    const DEMO_PLAYERS = [
+      {
+        id: 'khukh',
+        name: 'Хөх Тэнгэр',
+        email: 'khukh@taliinezen.mn',
+        avatar: '',
+        area: 0.38,
+        walk: 5.2,
+        run: 2.1,
+        bike: 9.4,
+        streak: 12,
+        captures: 5,
+        rank: 'Тал нутгийн хан'
+      },
+      {
+        id: 'altan',
+        name: 'Алтан Оч',
+        email: 'altan@taliinezen.mn',
+        avatar: '',
+        area: 0.16,
+        walk: 2.4,
+        run: 1.6,
+        bike: 4.8,
+        streak: 4,
+        captures: 2,
+        rank: 'Аймаг захирагч'
+      },
+      {
+        id: 'saruul',
+        name: 'Саруул Тал',
+        email: 'saruul@taliinezen.mn',
+        avatar: '',
+        area: 0.72,
+        walk: 8.6,
+        run: 4.5,
+        bike: 14.2,
+        streak: 21,
+        captures: 9,
+        rank: 'Тал нутгийн Эзэн Хаан'
+      }
     ];
-
-    const FALLBACK_LEADERBOARD = {
-      updatedAt: 'локал',
-      region: 'Улаанбаатар бүс',
-      entries: [
-        { id: 'khukh', name: 'Хөх Тэнгэр', area: 0.34, walk: 5.2, run: 2.1, bike: 9.4 },
-        { id: 'altan', name: 'Алтан Оч', area: 0.14, walk: 2.4, run: 1.6, bike: 4.8 }
-      ]
-    };
 
     function getLocalDateKey(date = new Date()) {
       const y = date.getFullYear();
@@ -396,6 +541,7 @@
     }
 
     const defaultState = {
+      profile: { name: '', email: '', avatar: '' },
       mode: 'walk',
       darkMap: true,
       tracking: false,
@@ -405,7 +551,7 @@
       captures: 0,
       streak: 0,
       lastActiveDate: null,
-      distanceKm: { walk: 0.4, run: 0.0, bike: 0.0 },
+      distanceKm: { walk: 0.0, run: 0.0, bike: 0.0 },
       playerPoly: turf.polygon([[
         [106.900, 47.883], [106.907, 47.883], [106.907, 47.888], [106.900, 47.888], [106.900, 47.883]
       ]]),
@@ -415,7 +561,7 @@
     };
 
     let state = loadState();
-    let lbData = { ...FALLBACK_LEADERBOARD, sourceLabel: 'Локал нөөц' };
+    let tempAvatarDataUrl = state.profile.avatar || '';
     let map, playerLayer, rivalLayer, trackLine, userMarker = null;
 
     const playerStickerIcon = L.divIcon({
@@ -438,13 +584,12 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return structuredClone(defaultState);
         const parsed = JSON.parse(raw);
-        const merged = {
+        return {
           ...structuredClone(defaultState),
           ...parsed,
+          profile: { ...structuredClone(defaultState.profile), ...(parsed.profile || {}) },
           distanceKm: { ...structuredClone(defaultState.distanceKm), ...(parsed.distanceKm || {}) }
         };
-        if (merged.streak > 0 && !merged.lastActiveDate) merged.lastActiveDate = getLocalDateKey();
-        return merged;
       } catch {
         return structuredClone(defaultState);
       }
@@ -454,10 +599,25 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, watchId: null }));
     }
 
+    function avatarHtml(name, avatarUrl, lg = false) {
+      const cls = lg ? 'avatar lg' : 'avatar';
+      if (avatarUrl) {
+        return `<img class="${cls}" src="${avatarUrl}" alt="${escapeHtml(name)}" />`;
+      }
+      const letter = (name || 'Т').trim().charAt(0).toUpperCase();
+      return `<div class="${cls}">${escapeHtml(letter)}</div>`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
     function formatGpsError(err) {
       if (!err) return 'GPS тодорхойгүй алдаа.';
-      if (err.code === 1) return 'Байршлын зөвшөөрөл хаалттай байна (Хөтчийн тохиргооноос зөвшөөрнө үү).';
-      if (err.code === 2) return 'Байршлын дохио сул байна — «Авто тойрог» ашиглаарай.';
+      if (err.code === 1) return 'Байршлын зөвшөөрөл хаалттай байна.';
+      if (err.code === 2) return 'Байршлын дохио сул байна.';
       if (err.code === 3) return 'GPS хугацаа хэтэрлээ — дахин дарна уу.';
       return 'GPS уншихад алдаа гарлаа.';
     }
@@ -483,10 +643,7 @@
         return { changed: true, message: `${label}: 1 дэх өдөр бадарлаа!` };
       }
       const gap = diffDaysKey(state.lastActiveDate, today);
-      if (gap === 0) {
-        state.streak = Math.max(1, state.streak);
-        return { changed: false, message: `${label}: Өнөөдөр аль хэдийн бадарсан (${state.streak} өдөр).` };
-      }
+      if (gap === 0) return { changed: false, message: `${label}: Өнөөдөр аль хэдийн бадарсан (${state.streak} өдөр).` };
       if (gap === 1) {
         state.streak = (state.streak || 0) + 1;
         state.lastActiveDate = today;
@@ -494,14 +651,23 @@
       }
       state.streak = 1;
       state.lastActiveDate = today;
-      return { changed: true, message: `${label}: Завсарласны дараа шинээр 1 өдрөөс эхэллээ.` };
+      return { changed: true, message: `${label}: Шинээр 1 өдрөөс эхэллээ.` };
+    }
+
+    function getBadges(captures, streak, areaKm2) {
+      return [
+        { title: 'Анхны тойрог', unlocked: captures >= 1 },
+        { title: 'Булаагч', unlocked: captures >= 3 },
+        { title: '7 хоногийн гал', unlocked: streak >= 7 },
+        { title: 'Их өргөө', unlocked: areaKm2 >= 0.35 }
+      ];
     }
 
     function computeProgression(st) {
       const areaKm2 = st.playerPoly ? turf.area(st.playerPoly) / 1e6 : 0;
       const captures = st.captures || 0;
       const gerTiers = [
-        { min: 0,    next: 0.15, label: '1-р шат • 5 ханатай гэр' },
+        { min: 0, next: 0.15, label: '1-р шат • 5 ханатай гэр' },
         { min: 0.15, next: 0.35, label: '2-р шат • 6 ханатай гэр' },
         { min: 0.35, next: 0.70, label: '3-р шат • 8 ханатай өргөө' },
         { min: 0.70, next: null, label: '4-р шат • Хааны их ордон' }
@@ -511,9 +677,9 @@
       const gerPct = ger.next ? Math.min(100, Math.max(8, Math.round(((areaKm2 - ger.min) / (ger.next - ger.min)) * 100))) : 100;
 
       const deelTiers = [
-        { min: 0, next: 2,    label: 'Тэрлэг' },
-        { min: 2, next: 5,    label: 'Хээт хүрэм' },
-        { min: 5, next: 9,    label: 'Торгон дээл' },
+        { min: 0, next: 2, label: 'Тэрлэг' },
+        { min: 2, next: 5, label: 'Хээт хүрэм' },
+        { min: 5, next: 9, label: 'Торгон дээл' },
         { min: 9, next: null, label: 'Хан хөвгүүний алтан дээл' }
       ];
       const deelIdx = deelTiers.findIndex((t, i) => captures >= t.min && (i === deelTiers.length - 1 || captures < deelTiers[i + 1].min));
@@ -521,53 +687,12 @@
       const deelPct = deel.next ? Math.min(100, Math.max(10, Math.round(((captures - deel.min) / (deel.next - deel.min)) * 100))) : 100;
 
       const rank = areaKm2 >= 0.70 ? 'Тал нутгийн Эзэн Хаан' : areaKm2 >= 0.35 ? 'Тал нутгийн хан' : areaKm2 >= 0.15 ? 'Аймаг захирагч' : 'Хээрийн отог';
-      const badges = [
-        { title: 'Анхны тойрог', unlocked: captures >= 1 },
-        { title: 'Булаагч', unlocked: captures >= 3 },
-        { title: '7 хоногийн гал', unlocked: (st.streak || 0) >= 7 },
-        { title: 'Их өргөө', unlocked: areaKm2 >= 0.35 }
-      ];
       return {
         areaKm2, rank,
         gerLabel: ger.label, gerPct, gerNextText: ger.next ? `Дараагийн шат: ${ger.next.toFixed(2)} км²` : 'Дээд шатанд хүрсэн',
         deelLabel: deel.label, deelPct, deelNextText: deel.next ? `Дараагийн шат: ${deel.next} булаалт` : 'Дээд шатанд хүрсэн',
-        badges
+        badges: getBadges(captures, st.streak || 0, areaKm2)
       };
-    }
-
-    async function fetchJsonWithTimeout(url, timeoutMs = 4500) {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-      try {
-        const res = await fetch(url, { cache: 'no-store', signal: ctrl.signal });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return await res.json();
-      } finally { clearTimeout(timer); }
-    }
-
-    async function fetchLeaderboard(cat = 'area', { forceRemote = false } = {}) {
-      if (!forceRemote && !navigator.onLine) {
-        try {
-          const cached = JSON.parse(localStorage.getItem(LB_CACHE_KEY) || 'null');
-          if (cached && Array.isArray(cached.entries)) { lbData = { ...cached, sourceLabel: 'Кэш (офлайн)' }; renderLeaderboard(cat); return; }
-        } catch {}
-        lbData = { ...FALLBACK_LEADERBOARD, sourceLabel: 'Локал нөөц (офлайн)' };
-        renderLeaderboard(cat);
-        return;
-      }
-      for (const url of LEADERBOARD_SOURCES) {
-        try {
-          const json = await fetchJsonWithTimeout(url);
-          if (json && Array.isArray(json.entries)) {
-            lbData = { ...json, sourceLabel: url.startsWith('./') ? 'Static JSON' : 'GitHub raw' };
-            localStorage.setItem(LB_CACHE_KEY, JSON.stringify(json));
-            renderLeaderboard(cat);
-            return;
-          }
-        } catch {}
-      }
-      lbData = { ...FALLBACK_LEADERBOARD, sourceLabel: 'Локал нөөц' };
-      renderLeaderboard(cat);
     }
 
     function safeUnion(a, b) { try { return turf.union(turf.featureCollection([a, b])) || a; } catch { return a; } }
@@ -597,25 +722,21 @@
 
     function applyLoopPolygon(latLngs) {
       if (!Array.isArray(latLngs) || latLngs.length < 3) return;
-
       const ring = latLngs.map(([lat, lng]) => [lng, lat]);
       ring.push(ring[0]);
       const loopPoly = turf.polygon([ring]);
-
       if (state.rivalPoly) state.rivalPoly = safeDiff(state.rivalPoly, loopPoly);
       state.playerPoly = safeUnion(state.playerPoly, loopPoly);
       state.captures = (state.captures || 0) + 1;
 
       const rawKm = turf.length(turf.lineString(ring), { units: 'kilometers' });
-      const addedKm = Number(Math.min(rawKm, 2.5).toFixed(2));
       const activeMode = state.mode || 'walk';
-      state.distanceKm[activeMode] = Number(((state.distanceKm[activeMode] || 0) + addedKm).toFixed(2));
-
+      state.distanceKm[activeMode] = Number(((state.distanceKm[activeMode] || 0) + rawKm).toFixed(2));
       const streakInfo = touchStreak('Булаалт');
       saveState();
       renderMapLayers();
       renderUI();
-      showToast(`Тойрог хаагдлаа! +${addedKm.toFixed(2)} км (${activeMode}) • ${streakInfo.message}`);
+      showToast(`Тойрог хаагдлаа! +${rawKm.toFixed(2)} км • ${streakInfo.message}`);
     }
 
     function showToast(msg) { document.getElementById('toast').textContent = msg; }
@@ -624,6 +745,10 @@
       const modeNames = { walk: 'Алхалт', run: 'Гүйлт', bike: 'Дугуй' };
       const prog = computeProgression(state);
       const totalDist = (state.distanceKm.walk || 0) + (state.distanceKm.run || 0) + (state.distanceKm.bike || 0);
+      const displayName = state.profile.name || 'Талын Эзэн';
+
+      document.getElementById('headerAvatarWrap').innerHTML = avatarHtml(displayName, state.profile.avatar, false);
+      document.getElementById('headerName').textContent = displayName;
       document.getElementById('statusSub').textContent = `${state.tracking ? 'Бичиж байна' : 'Бэлэн'} • Горим: ${modeNames[state.mode]}`;
       document.getElementById('streakPill').textContent = `🔥 ${state.streak} хоног`;
       document.getElementById('areaStat').textContent = `${prog.areaKm2.toFixed(2)} км²`;
@@ -648,19 +773,114 @@
       document.getElementById('goalText').textContent = `${totalDist.toFixed(1)} / 2.0 км`;
       document.getElementById('goalBar').style.width = `${goalPct}%`;
       document.querySelectorAll('.mode-btn').forEach((btn) => btn.classList.toggle('active', btn.dataset.mode === state.mode));
+
       renderLeaderboard(document.querySelector('.lb-tab.active')?.dataset.cat || 'area');
     }
 
-    function renderLeaderboard(cat) {
-      const myVal = cat === 'area' ? computeProgression(state).areaKm2 : (state.distanceKm[cat] || 0);
-      const unit = cat === 'area' ? 'км²' : 'км';
-      const region = lbData.region || 'Улаанбаатар бүс';
-      const updated = lbData.updatedAt ? ` • ${lbData.updatedAt}` : '';
-      document.getElementById('lbMeta').textContent = `${region} • Эх сурвалж: ${lbData.sourceLabel}${updated}`;
-      const remoteRows = (lbData.entries || []).map((e) => ({ name: e.name, val: Number(e[cat] ?? 0), me: false }));
-      const rows = [...remoteRows, { name: 'Чи (Талын Эзэн)', val: Number(myVal.toFixed(2)), me: true }].sort((a, b) => b.val - a.val);
-      document.getElementById('lbList').innerHTML = rows.map((r, i) => `<div class="lb-row ${r.me ? 'me' : ''}"><span>#${i + 1} ${r.name}</span><strong>${r.val.toFixed(2)} ${unit}</strong></div>`).join('');
+    function getAllPlayers() {
+      const prog = computeProgression(state);
+      const me = {
+        id: 'me',
+        me: true,
+        name: state.profile.name || 'Чи (Талын Эзэн)',
+        email: state.profile.email || 'Профайл засахын тулд дарна уу',
+        avatar: state.profile.avatar || '',
+        area: Number(prog.areaKm2.toFixed(2)),
+        walk: Number((state.distanceKm.walk || 0).toFixed(2)),
+        run: Number((state.distanceKm.run || 0).toFixed(2)),
+        bike: Number((state.distanceKm.bike || 0).toFixed(2)),
+        streak: state.streak || 0,
+        captures: state.captures || 0,
+        rank: prog.rank
+      };
+      return [...DEMO_PLAYERS.map((p) => ({ ...p, me: false })), me];
     }
+
+    function renderLeaderboard(cat) {
+      const unit = cat === 'area' ? 'км²' : 'км';
+      const rows = getAllPlayers().sort((a, b) => b[cat] - a[cat]);
+
+      document.getElementById('lbList').innerHTML = rows
+        .map((r, i) => `
+          <div class="lb-row ${r.me ? 'me' : ''}" data-player-id="${r.id}">
+            <div class="lb-user">
+              <strong>#${i + 1}</strong>
+              ${avatarHtml(r.name, r.avatar, false)}
+              <div>
+                <div>${escapeHtml(r.name)} ${r.me ? '(Чи)' : ''}</div>
+                <div class="sub-note" style="margin:0;">${escapeHtml(r.rank)}</div>
+              </div>
+            </div>
+            <strong>${Number(r[cat]).toFixed(2)} ${unit}</strong>
+          </div>
+        `).join('');
+
+      document.querySelectorAll('.lb-row').forEach((rowEl) => {
+        rowEl.addEventListener('click', () => {
+          const pid = rowEl.dataset.playerId;
+          const player = getAllPlayers().find((p) => p.id === pid);
+          if (!player) return;
+          openPlayerModal(player);
+        });
+      });
+    }
+
+    function openPlayerModal(player) {
+      document.getElementById('vpRankTitle').textContent = player.rank;
+      document.getElementById('vpAvatarWrap').innerHTML = avatarHtml(player.name, player.avatar, true);
+      document.getElementById('vpName').textContent = player.name;
+      document.getElementById('vpEmail').textContent = player.email || 'И-мэйл оруулаагүй';
+      document.getElementById('vpArea').textContent = `${Number(player.area).toFixed(2)} км²`;
+      document.getElementById('vpStreak').textContent = `${player.streak} хоног`;
+      document.getElementById('vpWalk').textContent = `${Number(player.walk).toFixed(1)} км`;
+      document.getElementById('vpRun').textContent = `${Number(player.run).toFixed(1)} км`;
+      document.getElementById('vpBike').textContent = `${Number(player.bike).toFixed(1)} км`;
+
+      const badges = getBadges(player.captures, player.streak, player.area);
+      document.getElementById('vpBadges').innerHTML = badges
+        .map((b) => `<span class="badge ${b.unlocked ? '' : 'locked'}">${b.unlocked ? '✦ ' : '🔒 '}${b.title}</span>`)
+        .join('');
+
+      document.getElementById('viewProfileModal').classList.add('open');
+    }
+
+    function openAuthModal() {
+      tempAvatarDataUrl = state.profile.avatar || '';
+      document.getElementById('authAvatarPreview').innerHTML = avatarHtml(state.profile.name || 'Т', tempAvatarDataUrl, true);
+      document.getElementById('profileNameInput').value = state.profile.name || '';
+      document.getElementById('profileEmailInput').value = state.profile.email || '';
+      document.getElementById('authTitle').textContent = state.profile.name ? 'Миний профайл засах' : 'Талын Эзэнд нэвтрэх';
+      document.getElementById('authModal').classList.add('open');
+    }
+
+    // Event listeners
+    document.getElementById('openMyProfileBtn').addEventListener('click', openAuthModal);
+    document.getElementById('editProfileFromBoardBtn').addEventListener('click', openAuthModal);
+    document.getElementById('closeAuthBtn').addEventListener('click', () => document.getElementById('authModal').classList.remove('open'));
+    document.getElementById('closeVpBtn').addEventListener('click', () => document.getElementById('viewProfileModal').classList.remove('open'));
+
+    document.getElementById('pickAvatarBtn').addEventListener('click', () => document.getElementById('avatarInput').click());
+    document.getElementById('avatarInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        tempAvatarDataUrl = String(reader.result || '');
+        document.getElementById('authAvatarPreview').innerHTML = avatarHtml(document.getElementById('profileNameInput').value || 'Т', tempAvatarDataUrl, true);
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('saveProfileBtn').addEventListener('click', () => {
+      const name = document.getElementById('profileNameInput').value.trim();
+      const email = document.getElementById('profileEmailInput').value.trim();
+      if (!name) return alert('Нэрээ заавал оруулна уу!');
+      state.profile = { name, email, avatar: tempAvatarDataUrl };
+      saveState();
+      renderUI();
+      document.getElementById('authModal').classList.remove('open');
+      showToast(`Тавтай морил, ${name}!`);
+    });
 
     document.querySelectorAll('.nav-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -668,7 +888,6 @@
         document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b === btn));
         document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${tab}`));
         if (tab === 'land' && map) setTimeout(() => map.invalidateSize(), 80);
-        if (tab === 'board') fetchLeaderboard(document.querySelector('.lb-tab.active')?.dataset.cat || 'area');
       });
     });
 
@@ -705,22 +924,6 @@
       renderUI();
     });
 
-    document.getElementById('autoLoopBtn').addEventListener('click', () => {
-      const base = state.lastCoords
-        ? { lat: state.lastCoords[0], lng: state.lastCoords[1] }
-        : (map ? map.getCenter() : { lat: CENTER[0], lng: CENTER[1] });
-      const d = 0.0014;
-      const demoLoop = [
-        [base.lat - d, base.lng - d],
-        [base.lat - d, base.lng + d * 1.2],
-        [base.lat + d * 1.1, base.lng + d * 1.2],
-        [base.lat + d * 1.1, base.lng - d]
-      ];
-      state.trackCoords = demoLoop;
-      setUserLocation(base.lat, base.lng, false);
-      applyLoopPolygon(demoLoop);
-    });
-
     document.getElementById('gpsBtn').addEventListener('click', () => {
       if (!navigator.geolocation) return showToast('Энэ төхөөрөмж GPS дэмжихгүй байна.');
       document.getElementById('gpsBadge').textContent = 'Хайж байна...';
@@ -754,29 +957,26 @@
     });
 
     document.getElementById('resetBtn').addEventListener('click', () => {
-      localStorage.removeItem(STORAGE_KEY); state = structuredClone(defaultState); renderMapLayers(); renderUI(); showToast('Төлөв анхны байдалд орлоо.');
+      const keepProfile = state.profile;
+      localStorage.removeItem(STORAGE_KEY);
+      state = structuredClone(defaultState);
+      state.profile = keepProfile;
+      renderMapLayers(); renderUI(); showToast('Тоглоомын төлөв цэвэрлэгдлээ.');
     });
 
     document.querySelectorAll('.lb-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.lb-tab').forEach((b) => b.classList.toggle('active', b === btn));
-        fetchLeaderboard(btn.dataset.cat);
+        renderLeaderboard(btn.dataset.cat);
       });
-    });
-
-    document.getElementById('refreshBoardBtn').addEventListener('click', () => {
-      const cat = document.querySelector('.lb-tab.active')?.dataset.cat || 'area';
-      fetchLeaderboard(cat, { forceRemote: true });
-    });
-
-    window.addEventListener('online', () => {
-      const cat = document.querySelector('.lb-tab.active')?.dataset.cat || 'area';
-      fetchLeaderboard(cat, { forceRemote: true });
     });
 
     initMap();
     renderUI();
-    fetchLeaderboard('area');
+
+    if (!state.profile.name) {
+      setTimeout(openAuthModal, 350);
+    }
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
