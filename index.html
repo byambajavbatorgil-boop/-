@@ -981,6 +981,123 @@
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
     }
-  </script>
+  </script> <!-- 1) Хуучин UI-ийн хаана ч байж болох төлөвийн мөр (хэрэв өөрийнх нь байгаа бол энэ мөрийг алгасна) -->
+<div id="status" data-firebase-status>Төлөв: Шалгаж байна...</div>
+
+<!-- 2) <body>-ийн хамгийн доор хуучин <script>-үүдийн дээр/дэргэд нэмнэ -->
+<script type="module" src="./firebase-sync.js"></script>
+<script type="module">
+  const waitForSync = () =>
+    new Promise((resolve) => {
+      if (window.FirebaseSync) return resolve(window.FirebaseSync);
+      const id = setInterval(() => {
+        if (window.FirebaseSync) {
+          clearInterval(id);
+          resolve(window.FirebaseSync);
+        }
+      }, 50);
+    });
+
+  const sync = await waitForSync();
+
+  // Өөрийн хуучин элементүүдийн ID-тай тааруулна (байхгүй бол null хэвээр аюулгүй)
+  const $ = (id) => document.getElementById(id);
+  const statusEl = $("status");
+  const authBox = $("authBox");
+  const playerBox = $("playerBox");
+  const profileView = $("profileView");
+  const emailInput = $("emailInput");
+  const passwordInput = $("passwordInput");
+  const displayNameInput = $("displayNameInput");
+  const scoreInput = $("scoreInput");
+
+  let currentUser = null;
+  let stopProfileListener = null;
+
+  const setStatus = (msg) => {
+    if (statusEl) statusEl.textContent = msg;
+  };
+
+  // Хуучин товчнуудыг шинэ sync функцүүдтэй холбох
+  $("loginEmailBtn")?.addEventListener("click", async () => {
+    try {
+      setStatus("Нэвтэрч байна...");
+      await sync.loginWithEmail(emailInput?.value.trim() || "", passwordInput?.value || "");
+    } catch (e) {
+      setStatus("Алдаа: " + (e?.code || e?.message || e));
+    }
+  });
+
+  $("registerEmailBtn")?.addEventListener("click", async () => {
+    try {
+      setStatus("Бүртгэж байна...");
+      await sync.registerWithEmail(emailInput?.value.trim() || "", passwordInput?.value || "", {
+        displayName: displayNameInput?.value.trim() || undefined,
+        score: 0
+      });
+    } catch (e) {
+      setStatus("Алдаа: " + (e?.code || e?.message || e));
+    }
+  });
+
+  $("googleLoginBtn")?.addEventListener("click", async () => {
+    try {
+      setStatus("Google-ээр нэвтэрч байна...");
+      await sync.loginWithGoogle();
+    } catch (e) {
+      setStatus("Алдаа: " + (e?.code || e?.message || e));
+    }
+  });
+
+  $("saveProfileBtn")?.addEventListener("click", async () => {
+    if (!currentUser) return;
+    try {
+      setStatus("Хадгалж байна...");
+      await sync.savePlayerProfile(currentUser.uid, {
+        displayName: displayNameInput?.value.trim() || currentUser.email,
+        score: Number(scoreInput?.value) || 0
+      });
+      setStatus("Firestore-д хадгалагдлаа.");
+    } catch (e) {
+      setStatus("Алдаа: " + (e?.code || e?.message || e));
+    }
+  });
+
+  $("logoutBtn")?.addEventListener("click", async () => {
+    try {
+      await sync.logoutUser();
+    } catch (e) {
+      setStatus("Алдаа: " + (e?.code || e?.message || e));
+    }
+  });
+
+  // Нэвтрэлтийн төлөв + Firestore-ийн шууд синхрончлол
+  sync.watchAuth((user) => {
+    currentUser = user;
+    stopProfileListener?.();
+    stopProfileListener = null;
+
+    if (!user) {
+      if (authBox) authBox.style.display = "";
+      if (playerBox) playerBox.style.display = "none";
+      if (profileView) profileView.textContent = "";
+      setStatus("Төлөв: Нэвтрээгүй байна.");
+      return;
+    }
+
+    if (authBox) authBox.style.display = "none";
+    if (playerBox) playerBox.style.display = "";
+    setStatus(`Нэвтэрсэн: ${user.email || user.uid}`);
+
+    stopProfileListener = sync.subscribePlayerProfile(user.uid, (data) => {
+      if (data && displayNameInput && !displayNameInput.value) displayNameInput.value = data.displayName || "";
+      if (data && scoreInput && data.score !== undefined) scoreInput.value = data.score;
+      if (profileView) profileView.textContent = JSON.stringify(data || {}, null, 2);
+
+      // Тоглоомын дотоод state-тэй холбох цэг (хэрэв байвал)
+      window.dispatchEvent(new CustomEvent("player-profile-synced", { detail: { user, data } }));
+    });
+  });
+</script>
 </body>
 </html>
