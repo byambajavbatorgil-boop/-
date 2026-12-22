@@ -121,7 +121,7 @@
     .map-dark .leaflet-tile-pane { filter: brightness(0.76) contrast(1.08) saturate(0.85); }
     .map-dark::after {
       content: "";
-      position: inset;
+      position: absolute;
       inset: 0;
       pointer-events: none;
       z-index: 410;
@@ -596,20 +596,26 @@
     }
 
     function applyLoopPolygon(latLngs) {
-      if (latLngs.length < 3) return;
+      if (!Array.isArray(latLngs) || latLngs.length < 3) return;
+
       const ring = latLngs.map(([lat, lng]) => [lng, lat]);
       ring.push(ring[0]);
       const loopPoly = turf.polygon([ring]);
+
       if (state.rivalPoly) state.rivalPoly = safeDiff(state.rivalPoly, loopPoly);
       state.playerPoly = safeUnion(state.playerPoly, loopPoly);
-      state.captures += 1;
-      const km = turf.length(turf.lineString(ring), { units: 'kilometers' });
-      state.distanceKm[state.mode] = Number(((state.distanceKm[state.mode] || 0) + km).toFixed(2));
+      state.captures = (state.captures || 0) + 1;
+
+      const rawKm = turf.length(turf.lineString(ring), { units: 'kilometers' });
+      const addedKm = Number(Math.min(rawKm, 2.5).toFixed(2));
+      const activeMode = state.mode || 'walk';
+      state.distanceKm[activeMode] = Number(((state.distanceKm[activeMode] || 0) + addedKm).toFixed(2));
+
       const streakInfo = touchStreak('Булаалт');
       saveState();
       renderMapLayers();
       renderUI();
-      showToast(`Тойрог хаагдлаа! +${km.toFixed(2)} км • ${streakInfo.message}`);
+      showToast(`Тойрог хаагдлаа! +${addedKm.toFixed(2)} км (${activeMode}) • ${streakInfo.message}`);
     }
 
     function showToast(msg) { document.getElementById('toast').textContent = msg; }
@@ -700,13 +706,15 @@
     });
 
     document.getElementById('autoLoopBtn').addEventListener('click', () => {
-      const base = state.lastCoords ? { lat: state.lastCoords[0], lng: state.lastCoords[1] } : map.getCenter();
-      const d = 0.0045;
+      const base = state.lastCoords
+        ? { lat: state.lastCoords[0], lng: state.lastCoords[1] }
+        : (map ? map.getCenter() : { lat: CENTER[0], lng: CENTER[1] });
+      const d = 0.0014;
       const demoLoop = [
         [base.lat - d, base.lng - d],
-        [base.lat - d, base.lng + d * 1.4],
-        [base.lat + d * 1.2, base.lng + d * 1.4],
-        [base.lat + d * 1.2, base.lng - d]
+        [base.lat - d, base.lng + d * 1.2],
+        [base.lat + d * 1.1, base.lng + d * 1.2],
+        [base.lat + d * 1.1, base.lng - d]
       ];
       state.trackCoords = demoLoop;
       setUserLocation(base.lat, base.lng, false);
