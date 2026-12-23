@@ -199,7 +199,7 @@
     button.sm { padding: 6px 10px; font-size: 12px; border-radius: 9px; }
     button:active { transform: scale(0.98); }
 
-    input[type="text"], input[type="email"] {
+    input[type="text"], input[type="email"], input[type="password"] {
       width: 100%;
       background: var(--surface-2);
       border: 1px solid var(--border);
@@ -210,8 +210,17 @@
       margin-bottom: 10px;
       outline: none;
     }
-    input[type="text"]:focus, input[type="email"]:focus {
-      border-color: var(--gold);
+    input:focus { border-color: var(--gold); }
+
+    .auth-status {
+      font-size: 12px;
+      color: var(--gold);
+      background: var(--surface-2);
+      border: 1px solid rgba(230, 184, 76, 0.22);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      word-break: break-word;
     }
 
     .progress-wrap {
@@ -296,7 +305,6 @@
     }
     .nav-btn.active { color: var(--gold); background: var(--gold-soft); border-radius: 10px; }
 
-    /* Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -317,6 +325,8 @@
       border-radius: 18px;
       padding: 16px;
       box-shadow: 0 18px 40px rgba(0,0,0,0.6);
+      max-height: 90vh;
+      overflow-y: auto;
     }
 
     .toast { margin-top: 8px; font-size: 12px; color: var(--gold); min-height: 18px; }
@@ -325,7 +335,7 @@
 <body>
   <div class="app">
     <header class="header">
-      <div class="brand" id="openMyProfileBtn" title="Миний профайл">
+      <div class="brand" id="openMyProfileBtn" title="Миний профайл & Нэвтрэлт">
         <div id="headerAvatarWrap"></div>
         <div>
           <h1 id="headerName">Талын Эзэн</h1>
@@ -402,9 +412,9 @@
       <div class="card">
         <div class="lb-head">
           <div class="card-title" style="margin:0;"><span>Ангиллын самбар</span></div>
-          <button class="sm" id="editProfileFromBoardBtn">Миний профайл</button>
+          <button class="sm" id="editProfileFromBoardBtn">Нэвтрэх / Профайл</button>
         </div>
-        <p class="sub-note" id="lbMeta" style="margin-bottom:8px;">Нэр дээр дарж тухайн хүний профайл болон шагналуудыг үзнэ үү.</p>
+        <p class="sub-note" id="lbMeta" style="margin-bottom:8px;">Firestore-ийн тоглогчид синхрончлогдож байна.</p>
         <div class="lb-tabs">
           <button class="lb-tab active" data-cat="area">Нийт газар</button>
           <button class="lb-tab" data-cat="walk">Алхалт</button>
@@ -416,26 +426,42 @@
     </section>
   </div>
 
-  <!-- НЭВТРЭХ / ПРОФАЙЛ ҮҮСГЭХ MODAL -->
+  <!-- НЭВТРЭХ / ПРОФАЙЛ MODAL -->
   <div class="modal-backdrop" id="authModal">
     <div class="modal">
       <div class="card-title">
         <span id="authTitle">Талын Эзэнд нэвтрэх</span>
         <button class="sm" id="closeAuthBtn">✕</button>
       </div>
+
+      <div class="auth-status" id="firebaseAuthStatus">Firebase: Холбогдож байна...</div>
+
       <div class="profile-head">
         <div id="authAvatarPreview"></div>
         <div style="flex:1;">
-          <p class="sub-note" style="margin-bottom:8px;">Галерейгаас профайл зургаа сонгож солих боломжтой.</p>
+          <p class="sub-note" style="margin-bottom:8px;">Галерейгаас профайл зургаа сонгож болно.</p>
           <input type="file" id="avatarInput" accept="image/*" style="display:none;" />
-          <button class="sm" id="pickAvatarBtn">📷 Галерейгаас зураг сонгох</button>
+          <button class="sm" id="pickAvatarBtn" type="button">📷 Зураг сонгох</button>
         </div>
       </div>
-      <label class="sub-note">Нэр (заавал)</label>
+
+      <label class="sub-note">Нэр</label>
       <input type="text" id="profileNameInput" placeholder="Жишээ: Бат-Оргил" maxlength="24" />
-      <label class="sub-note">И-мэйл (сонголтоор)</label>
-      <input type="email" id="profileEmailInput" placeholder="example@mail.com" />
-      <button class="gold" style="width:100%;" id="saveProfileBtn">Хадгалах & Нэвтрэх</button>
+
+      <label class="sub-note">И-мэйл</label>
+      <input type="email" id="profileEmailInput" placeholder="example@mail.com" autocomplete="email" />
+
+      <label class="sub-note">Нууц үг (Firebase бүртгэл/нэвтрэлтэд)</label>
+      <input type="password" id="profilePasswordInput" placeholder="6+ тэмдэгт" autocomplete="current-password" />
+
+      <div class="controls" style="margin-top:0;margin-bottom:10px;">
+        <button class="primary" id="firebaseLoginBtn" type="button">Имэйлээр нэвтрэх</button>
+        <button id="firebaseRegisterBtn" type="button">Бүртгүүлэх</button>
+        <button class="span-2" id="firebaseGoogleBtn" type="button">Google-ээр нэвтрэх</button>
+      </div>
+
+      <button class="gold" style="width:100%;" id="saveProfileBtn" type="button">Профайл хадгалах &amp; Sync</button>
+      <button class="sm" style="width:100%;margin-top:8px;" id="firebaseLogoutBtn" type="button">Гарах</button>
     </div>
   </div>
 
@@ -479,51 +505,15 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7/turf.min.js" crossorigin="anonymous"></script>
-  <script>
+  <script type="module" src="./firebase-sync.js"></script>
+  <script type="module">
     const STORAGE_KEY = 'taliin_ezen_state_v2';
     const CENTER = [47.8864, 106.9057];
 
-    // Гадны backend-гүй туршилтын тоглогчид (дараа нь Firebase-аар солиход бэлэн бүтэц)
     const DEMO_PLAYERS = [
-      {
-        id: 'khukh',
-        name: 'Хөх Тэнгэр',
-        email: 'khukh@taliinezen.mn',
-        avatar: '',
-        area: 0.38,
-        walk: 5.2,
-        run: 2.1,
-        bike: 9.4,
-        streak: 12,
-        captures: 5,
-        rank: 'Тал нутгийн хан'
-      },
-      {
-        id: 'altan',
-        name: 'Алтан Оч',
-        email: 'altan@taliinezen.mn',
-        avatar: '',
-        area: 0.16,
-        walk: 2.4,
-        run: 1.6,
-        bike: 4.8,
-        streak: 4,
-        captures: 2,
-        rank: 'Аймаг захирагч'
-      },
-      {
-        id: 'saruul',
-        name: 'Саруул Тал',
-        email: 'saruul@taliinezen.mn',
-        avatar: '',
-        area: 0.72,
-        walk: 8.6,
-        run: 4.5,
-        bike: 14.2,
-        streak: 21,
-        captures: 9,
-        rank: 'Тал нутгийн Эзэн Хаан'
-      }
+      { id: 'khukh', name: 'Хөх Тэнгэр', email: 'khukh@taliinezen.mn', avatar: '', area: 0.38, walk: 5.2, run: 2.1, bike: 9.4, streak: 12, captures: 5, rank: 'Тал нутгийн хан' },
+      { id: 'altan', name: 'Алтан Оч', email: 'altan@taliinezen.mn', avatar: '', area: 0.16, walk: 2.4, run: 1.6, bike: 4.8, streak: 4, captures: 2, rank: 'Аймаг захирагч' },
+      { id: 'saruul', name: 'Саруул Тал', email: 'saruul@taliinezen.mn', avatar: '', area: 0.72, walk: 8.6, run: 4.5, bike: 14.2, streak: 21, captures: 9, rank: 'Тал нутгийн Эзэн Хаан' }
     ];
 
     function getLocalDateKey(date = new Date()) {
@@ -564,6 +554,11 @@
     let tempAvatarDataUrl = state.profile.avatar || '';
     let map, playerLayer, rivalLayer, trackLine, userMarker = null;
 
+    let currentAuthUser = null;
+    let remotePlayers = [];
+    let stopAllPlayersSub = null;
+    let stopMyProfileSub = null;
+
     const playerStickerIcon = L.divIcon({
       className: 'te-player-marker',
       html: `
@@ -599,11 +594,42 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, watchId: null }));
     }
 
+    function setAuthStatus(msg) {
+      const el = document.getElementById('firebaseAuthStatus');
+      if (el) el.textContent = msg;
+    }
+
+    function getSync() {
+      return window.FirebaseSync || null;
+    }
+
+    async function syncCurrentPlayerToFirestore() {
+      const sync = getSync();
+      if (!currentAuthUser || !sync?.savePlayerProfile) return;
+      const prog = computeProgression(state);
+      try {
+        await sync.savePlayerProfile(currentAuthUser.uid, {
+          uid: currentAuthUser.uid,
+          email: state.profile.email || currentAuthUser.email || '',
+          displayName: state.profile.name || currentAuthUser.displayName || (currentAuthUser.email || '').split('@')[0] || 'Тоглогч',
+          avatar: (state.profile.avatar && state.profile.avatar.length < 300000) ? state.profile.avatar : '',
+          area: Number(prog.areaKm2.toFixed(2)),
+          walk: Number((state.distanceKm.walk || 0).toFixed(2)),
+          run: Number((state.distanceKm.run || 0).toFixed(2)),
+          bike: Number((state.distanceKm.bike || 0).toFixed(2)),
+          streak: state.streak || 0,
+          captures: state.captures || 0,
+          score: Number(prog.areaKm2.toFixed(2)),
+          rank: prog.rank
+        });
+      } catch (err) {
+        console.error('Firestore sync error:', err);
+      }
+    }
+
     function avatarHtml(name, avatarUrl, lg = false) {
       const cls = lg ? 'avatar lg' : 'avatar';
-      if (avatarUrl) {
-        return `<img class="${cls}" src="${avatarUrl}" alt="${escapeHtml(name)}" />`;
-      }
+      if (avatarUrl) return `<img class="${cls}" src="${avatarUrl}" alt="${escapeHtml(name)}" />`;
       const letter = (name || 'Т').trim().charAt(0).toUpperCase();
       return `<div class="${cls}">${escapeHtml(letter)}</div>`;
     }
@@ -630,9 +656,7 @@
       } else {
         userMarker.setLatLng([lat, lng]);
       }
-      if (shouldCenter) {
-        map.setView([lat, lng], Math.max(map.getZoom(), 15), { animate: true });
-      }
+      if (shouldCenter) map.setView([lat, lng], Math.max(map.getZoom(), 15), { animate: true });
     }
 
     function touchStreak(label = 'Тулганы гал') {
@@ -720,7 +744,7 @@
       document.getElementById('themeMapBtn').textContent = state.darkMap ? 'Энгийн зураг' : 'Харанхуй зураг';
     }
 
-    function applyLoopPolygon(latLngs) {
+    async function applyLoopPolygon(latLngs) {
       if (!Array.isArray(latLngs) || latLngs.length < 3) return;
       const ring = latLngs.map(([lat, lng]) => [lng, lat]);
       ring.push(ring[0]);
@@ -736,6 +760,7 @@
       saveState();
       renderMapLayers();
       renderUI();
+      await syncCurrentPlayerToFirestore();
       showToast(`Тойрог хаагдлаа! +${rawKm.toFixed(2)} км • ${streakInfo.message}`);
     }
 
@@ -757,7 +782,7 @@
       document.getElementById('toggleTrackBtn').textContent = state.tracking ? 'Дуусгах' : 'Эхлэх';
 
       document.getElementById('empireArea').textContent = `${prog.areaKm2.toFixed(2)} км²`;
-      document.getElementById('rivalCount').textContent = state.rivalPoly ? '1' : '0';
+      document.getElementById('rivalCount').textContent = String(Math.max(0, getAllPlayers().length - 1));
       document.getElementById('empireRank').textContent = prog.rank;
       document.getElementById('gerLabel').textContent = prog.gerLabel;
       document.getElementById('gerBar').style.width = `${prog.gerPct}%`;
@@ -779,11 +804,12 @@
 
     function getAllPlayers() {
       const prog = computeProgression(state);
+      const myUid = currentAuthUser?.uid || 'me';
       const me = {
-        id: 'me',
+        id: myUid,
         me: true,
-        name: state.profile.name || 'Чи (Талын Эзэн)',
-        email: state.profile.email || 'Профайл засахын тулд дарна уу',
+        name: state.profile.name || currentAuthUser?.displayName || 'Чи (Талын Эзэн)',
+        email: state.profile.email || currentAuthUser?.email || 'Нэвтэрч синхрончлохын тулд дарна уу',
         avatar: state.profile.avatar || '',
         area: Number(prog.areaKm2.toFixed(2)),
         walk: Number((state.distanceKm.walk || 0).toFixed(2)),
@@ -793,16 +819,43 @@
         captures: state.captures || 0,
         rank: prog.rank
       };
-      return [...DEMO_PLAYERS.map((p) => ({ ...p, me: false })), me];
+
+      const othersFromFirebase = remotePlayers
+        .filter((p) => (p.uid || p.id) !== myUid)
+        .map((p) => ({
+          id: p.uid || p.id,
+          me: false,
+          name: p.displayName || p.name || (p.email ? p.email.split('@')[0] : 'Тоглогч'),
+          email: p.email || '',
+          avatar: p.avatar || '',
+          area: Number(p.area ?? p.score ?? 0),
+          walk: Number(p.walk ?? 0),
+          run: Number(p.run ?? 0),
+          bike: Number(p.bike ?? 0),
+          streak: Number(p.streak ?? 0),
+          captures: Number(p.captures ?? 0),
+          rank: p.rank || 'Хээрийн отог'
+        }));
+
+      const demoFiltered = DEMO_PLAYERS.filter((d) => !othersFromFirebase.some((o) => o.id === d.id));
+      return [me, ...othersFromFirebase, ...demoFiltered];
     }
 
     function renderLeaderboard(cat) {
       const unit = cat === 'area' ? 'км²' : 'км';
-      const rows = getAllPlayers().sort((a, b) => b[cat] - a[cat]);
+      const all = getAllPlayers();
+      const rows = [...all].sort((a, b) => b[cat] - a[cat]);
+
+      const metaEl = document.getElementById('lbMeta');
+      if (metaEl) {
+        metaEl.textContent = currentAuthUser
+          ? `Firebase Sync идэвхтэй • ${remotePlayers.length} бүртгэлтэй тоглогч`
+          : 'Түр горим (нэвтэрвэл Firestore-оос шууд шинэчлэгдэнэ).';
+      }
 
       document.getElementById('lbList').innerHTML = rows
         .map((r, i) => `
-          <div class="lb-row ${r.me ? 'me' : ''}" data-player-id="${r.id}">
+          <div class="lb-row ${r.me ? 'me' : ''}" data-player-id="${escapeHtml(r.id)}">
             <div class="lb-user">
               <strong>#${i + 1}</strong>
               ${avatarHtml(r.name, r.avatar, false)}
@@ -819,8 +872,7 @@
         rowEl.addEventListener('click', () => {
           const pid = rowEl.dataset.playerId;
           const player = getAllPlayers().find((p) => p.id === pid);
-          if (!player) return;
-          openPlayerModal(player);
+          if (player) openPlayerModal(player);
         });
       });
     }
@@ -848,12 +900,13 @@
       tempAvatarDataUrl = state.profile.avatar || '';
       document.getElementById('authAvatarPreview').innerHTML = avatarHtml(state.profile.name || 'Т', tempAvatarDataUrl, true);
       document.getElementById('profileNameInput').value = state.profile.name || '';
-      document.getElementById('profileEmailInput').value = state.profile.email || '';
-      document.getElementById('authTitle').textContent = state.profile.name ? 'Миний профайл засах' : 'Талын Эзэнд нэвтрэх';
+      document.getElementById('profileEmailInput').value = state.profile.email || currentAuthUser?.email || '';
+      document.getElementById('profilePasswordInput').value = '';
+      document.getElementById('authTitle').textContent = currentAuthUser ? 'Миний профайл & Sync' : 'Талын Эзэнд нэвтрэх';
       document.getElementById('authModal').classList.add('open');
     }
 
-    // Event listeners
+    // UI events
     document.getElementById('openMyProfileBtn').addEventListener('click', openAuthModal);
     document.getElementById('editProfileFromBoardBtn').addEventListener('click', openAuthModal);
     document.getElementById('closeAuthBtn').addEventListener('click', () => document.getElementById('authModal').classList.remove('open'));
@@ -871,15 +924,67 @@
       reader.readAsDataURL(file);
     });
 
-    document.getElementById('saveProfileBtn').addEventListener('click', () => {
+    document.getElementById('firebaseLoginBtn').addEventListener('click', async () => {
+      const sync = getSync();
+      const email = document.getElementById('profileEmailInput').value.trim();
+      const pass = document.getElementById('profilePasswordInput').value;
+      if (!sync?.loginWithEmail) return setAuthStatus('FirebaseSync олдсонгүй.');
+      try {
+        setAuthStatus('Нэвтэрч байна...');
+        await sync.loginWithEmail(email, pass);
+        document.getElementById('authModal').classList.remove('open');
+      } catch (err) {
+        setAuthStatus('Алдаа: ' + (err?.code || err?.message || err));
+      }
+    });
+
+    document.getElementById('firebaseRegisterBtn').addEventListener('click', async () => {
+      const sync = getSync();
+      const name = document.getElementById('profileNameInput').value.trim();
+      const email = document.getElementById('profileEmailInput').value.trim();
+      const pass = document.getElementById('profilePasswordInput').value;
+      if (!sync?.registerWithEmail) return setAuthStatus('FirebaseSync олдсонгүй.');
+      try {
+        setAuthStatus('Бүртгэж байна...');
+        await sync.registerWithEmail(email, pass, { displayName: name || undefined, score: 0 });
+        document.getElementById('authModal').classList.remove('open');
+      } catch (err) {
+        setAuthStatus('Алдаа: ' + (err?.code || err?.message || err));
+      }
+    });
+
+    document.getElementById('firebaseGoogleBtn').addEventListener('click', async () => {
+      const sync = getSync();
+      if (!sync?.loginWithGoogle) return setAuthStatus('FirebaseSync олдсонгүй.');
+      try {
+        setAuthStatus('Google-ээр нэвтэрч байна...');
+        await sync.loginWithGoogle();
+        document.getElementById('authModal').classList.remove('open');
+      } catch (err) {
+        setAuthStatus('Алдаа: ' + (err?.code || err?.message || err));
+      }
+    });
+
+    document.getElementById('firebaseLogoutBtn').addEventListener('click', async () => {
+      const sync = getSync();
+      try {
+        if (sync?.logoutUser) await sync.logoutUser();
+        setAuthStatus('Гарлаа.');
+      } catch (err) {
+        setAuthStatus('Алдаа: ' + (err?.code || err?.message || err));
+      }
+    });
+
+    document.getElementById('saveProfileBtn').addEventListener('click', async () => {
       const name = document.getElementById('profileNameInput').value.trim();
       const email = document.getElementById('profileEmailInput').value.trim();
       if (!name) return alert('Нэрээ заавал оруулна уу!');
       state.profile = { name, email, avatar: tempAvatarDataUrl };
       saveState();
       renderUI();
+      await syncCurrentPlayerToFirestore();
       document.getElementById('authModal').classList.remove('open');
-      showToast(`Тавтай морил, ${name}!`);
+      showToast(`Хадгалагдлаа, ${name}!`);
     });
 
     document.querySelectorAll('.nav-btn').forEach((btn) => {
@@ -952,16 +1057,23 @@
       btn.addEventListener('click', () => { state.mode = btn.dataset.mode; saveState(); renderUI(); });
     });
 
-    document.getElementById('igniteBtn').addEventListener('click', () => {
-      const res = touchStreak('Тулганы гал'); saveState(); renderUI(); showToast(res.message);
+    document.getElementById('igniteBtn').addEventListener('click', async () => {
+      const res = touchStreak('Тулганы гал');
+      saveState();
+      renderUI();
+      await syncCurrentPlayerToFirestore();
+      showToast(res.message);
     });
 
-    document.getElementById('resetBtn').addEventListener('click', () => {
+    document.getElementById('resetBtn').addEventListener('click', async () => {
       const keepProfile = state.profile;
       localStorage.removeItem(STORAGE_KEY);
       state = structuredClone(defaultState);
       state.profile = keepProfile;
-      renderMapLayers(); renderUI(); showToast('Тоглоомын төлөв цэвэрлэгдлээ.');
+      renderMapLayers();
+      renderUI();
+      await syncCurrentPlayerToFirestore();
+      showToast('Тоглоомын төлөв цэвэрлэгдлээ.');
     });
 
     document.querySelectorAll('.lb-tab').forEach((btn) => {
@@ -974,130 +1086,64 @@
     initMap();
     renderUI();
 
-    if (!state.profile.name) {
-      setTimeout(openAuthModal, 350);
-    }
+    // Firebase Auth + Firestore холболт
+    (async () => {
+      const sync = await new Promise((resolve) => {
+        if (window.FirebaseSync) return resolve(window.FirebaseSync);
+        let ticks = 0;
+        const t = setInterval(() => {
+          ticks++;
+          if (window.FirebaseSync) { clearInterval(t); resolve(window.FirebaseSync); }
+          else if (ticks > 120) { clearInterval(t); resolve(null); }
+        }, 50);
+      });
+
+      if (!sync?.watchAuth) {
+        setAuthStatus('Firebase: Офлайн/demo горим (firebase-sync.js шалгана уу).');
+        return;
+      }
+
+      sync.watchAuth((user) => {
+        currentAuthUser = user;
+        stopAllPlayersSub?.(); stopAllPlayersSub = null;
+        stopMyProfileSub?.(); stopMyProfileSub = null;
+
+        if (!user) {
+          remotePlayers = [];
+          setAuthStatus('Firebase: Нэвтрээгүй байна.');
+          renderUI();
+          return;
+        }
+
+        setAuthStatus(`Firebase: Нэвтэрсэн (${user.email || user.uid})`);
+        if (!state.profile.email && user.email) state.profile.email = user.email;
+        if (!state.profile.name && user.displayName) state.profile.name = user.displayName;
+        saveState();
+
+        if (sync.subscribePlayerProfile) {
+          stopMyProfileSub = sync.subscribePlayerProfile(user.uid, (docData) => {
+            if (docData?.displayName && !state.profile.name) {
+              state.profile.name = docData.displayName;
+              saveState();
+            }
+            renderUI();
+          });
+        }
+
+        if (sync.subscribeAllPlayers) {
+          stopAllPlayersSub = sync.subscribeAllPlayers((players) => {
+            remotePlayers = Array.isArray(players) ? players : [];
+            renderUI();
+          });
+        }
+
+        syncCurrentPlayerToFirestore();
+      });
+    })();
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
     }
-  </script> <!-- 1) Хуучин UI-ийн хаана ч байж болох төлөвийн мөр (хэрэв өөрийнх нь байгаа бол энэ мөрийг алгасна) -->
-<div id="status" data-firebase-status>Төлөв: Шалгаж байна...</div>
-
-<!-- 2) <body>-ийн хамгийн доор хуучин <script>-үүдийн дээр/дэргэд нэмнэ -->
-<script type="module" src="./firebase-sync.js"></script>
-<script type="module">
-  const waitForSync = () =>
-    new Promise((resolve) => {
-      if (window.FirebaseSync) return resolve(window.FirebaseSync);
-      const id = setInterval(() => {
-        if (window.FirebaseSync) {
-          clearInterval(id);
-          resolve(window.FirebaseSync);
-        }
-      }, 50);
-    });
-
-  const sync = await waitForSync();
-
-  // Өөрийн хуучин элементүүдийн ID-тай тааруулна (байхгүй бол null хэвээр аюулгүй)
-  const $ = (id) => document.getElementById(id);
-  const statusEl = $("status");
-  const authBox = $("authBox");
-  const playerBox = $("playerBox");
-  const profileView = $("profileView");
-  const emailInput = $("emailInput");
-  const passwordInput = $("passwordInput");
-  const displayNameInput = $("displayNameInput");
-  const scoreInput = $("scoreInput");
-
-  let currentUser = null;
-  let stopProfileListener = null;
-
-  const setStatus = (msg) => {
-    if (statusEl) statusEl.textContent = msg;
-  };
-
-  // Хуучин товчнуудыг шинэ sync функцүүдтэй холбох
-  $("loginEmailBtn")?.addEventListener("click", async () => {
-    try {
-      setStatus("Нэвтэрч байна...");
-      await sync.loginWithEmail(emailInput?.value.trim() || "", passwordInput?.value || "");
-    } catch (e) {
-      setStatus("Алдаа: " + (e?.code || e?.message || e));
-    }
-  });
-
-  $("registerEmailBtn")?.addEventListener("click", async () => {
-    try {
-      setStatus("Бүртгэж байна...");
-      await sync.registerWithEmail(emailInput?.value.trim() || "", passwordInput?.value || "", {
-        displayName: displayNameInput?.value.trim() || undefined,
-        score: 0
-      });
-    } catch (e) {
-      setStatus("Алдаа: " + (e?.code || e?.message || e));
-    }
-  });
-
-  $("googleLoginBtn")?.addEventListener("click", async () => {
-    try {
-      setStatus("Google-ээр нэвтэрч байна...");
-      await sync.loginWithGoogle();
-    } catch (e) {
-      setStatus("Алдаа: " + (e?.code || e?.message || e));
-    }
-  });
-
-  $("saveProfileBtn")?.addEventListener("click", async () => {
-    if (!currentUser) return;
-    try {
-      setStatus("Хадгалж байна...");
-      await sync.savePlayerProfile(currentUser.uid, {
-        displayName: displayNameInput?.value.trim() || currentUser.email,
-        score: Number(scoreInput?.value) || 0
-      });
-      setStatus("Firestore-д хадгалагдлаа.");
-    } catch (e) {
-      setStatus("Алдаа: " + (e?.code || e?.message || e));
-    }
-  });
-
-  $("logoutBtn")?.addEventListener("click", async () => {
-    try {
-      await sync.logoutUser();
-    } catch (e) {
-      setStatus("Алдаа: " + (e?.code || e?.message || e));
-    }
-  });
-
-  // Нэвтрэлтийн төлөв + Firestore-ийн шууд синхрончлол
-  sync.watchAuth((user) => {
-    currentUser = user;
-    stopProfileListener?.();
-    stopProfileListener = null;
-
-    if (!user) {
-      if (authBox) authBox.style.display = "";
-      if (playerBox) playerBox.style.display = "none";
-      if (profileView) profileView.textContent = "";
-      setStatus("Төлөв: Нэвтрээгүй байна.");
-      return;
-    }
-
-    if (authBox) authBox.style.display = "none";
-    if (playerBox) playerBox.style.display = "";
-    setStatus(`Нэвтэрсэн: ${user.email || user.uid}`);
-
-    stopProfileListener = sync.subscribePlayerProfile(user.uid, (data) => {
-      if (data && displayNameInput && !displayNameInput.value) displayNameInput.value = data.displayName || "";
-      if (data && scoreInput && data.score !== undefined) scoreInput.value = data.score;
-      if (profileView) profileView.textContent = JSON.stringify(data || {}, null, 2);
-
-      // Тоглоомын дотоод state-тэй холбох цэг (хэрэв байвал)
-      window.dispatchEvent(new CustomEvent("player-profile-synced", { detail: { user, data } }));
-    });
-  });
-</script>
+  </script>
 </body>
 </html>
