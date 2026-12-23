@@ -121,7 +121,6 @@
 
     .sub-note { font-size: 12px; color: var(--muted); margin: 4px 0 0; }
 
-    /* Full-bleed Map Tab */
     #tab-land {
       position: relative;
       width: 100vw;
@@ -191,7 +190,7 @@
       right: 12px;
       bottom: 12px;
       z-index: 650;
-      background: rgba(17, 19, 24, 0.90);
+      background: rgba(17, 19, 24, 0.92);
       border: 1px solid var(--border);
       border-radius: 18px;
       padding: 10px;
@@ -245,7 +244,7 @@
       background: var(--surface-2);
       color: var(--text);
       border-radius: 12px;
-      padding: 9px 12px;
+      padding: 10px 12px;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
@@ -587,7 +586,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7/turf.min.js" crossorigin="anonymous"></script>
   <script type="module" src="./firebase-sync.js"></script>
   <script type="module">
-    const STORAGE_KEY = 'taliin_ezen_state_v3';
+    const STORAGE_KEY = 'taliin_ezen_state_v5';
     const CENTER = [47.8864, 106.9057];
 
     const DEMO_PLAYERS = [
@@ -638,6 +637,7 @@
 
     let tempAvatarDataUrl = state.profile.avatar || '';
     let map, playerLayer, rivalLayer, trackLine, userMarker = null;
+    let isCommittingLoop = false;
 
     let currentAuthUser = null;
     let remotePlayers = [];
@@ -661,7 +661,10 @@
 
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('taliin_ezen_state_v2');
+        const raw = localStorage.getItem(STORAGE_KEY)
+          || localStorage.getItem('taliin_ezen_state_v4')
+          || localStorage.getItem('taliin_ezen_state_v3')
+          || localStorage.getItem('taliin_ezen_state_v2');
         if (!raw) return structuredClone(defaultState);
         const parsed = JSON.parse(raw);
         return {
@@ -782,7 +785,6 @@
       if (shouldCenter) map.setView([lat, lng], Math.max(map.getZoom(), 15), { animate: true });
     }
 
-    // Streak зөвхөн өдрийн зорилго (dailyGoalKm) биелсэн үед л асна
     function checkAndLightStreak() {
       ensureTodayBucket();
       const today = getLocalDateKey();
@@ -802,11 +804,7 @@
       }
 
       const gap = diffDaysKey(state.lastActiveDate, today);
-      if (gap === 1) {
-        state.streak = (state.streak || 0) + 1;
-      } else {
-        state.streak = 1;
-      }
+      state.streak = gap === 1 ? (state.streak || 0) + 1 : 1;
       state.lastActiveDate = today;
       return { lit: true, message: `Зорилго биеллээ! Тулганы гал ${state.streak} өдөр боллоо.` };
     }
@@ -884,27 +882,78 @@
       document.getElementById('mapFrame').className = 'map-frame ' + (state.darkMap ? 'map-dark' : 'map-light');
     }
 
-    async function applyLoopPolygon(latLngs) {
-      ensureTodayBucket();
-      if (!Array.isArray(latLngs) || latLngs.length < 3) return;
-      const ring = latLngs.map(([lat, lng]) => [lng, lat]);
-      ring.push(ring[0]);
-      const loopPoly = turf.polygon([ring]);
-      if (state.rivalPoly) state.rivalPoly = safeDiff(state.rivalPoly, loopPoly);
-      state.playerPoly = safeUnion(state.playerPoly, loopPoly);
-      state.captures = (state.captures || 0) + 1;
+    // Явсан зам өөртэйгөө нийлэх эсвэл өмнөх нутагтай холбогдоход дүрс үүсгэх
+    function extractClosedLoopPolygon(latLngs) {
+      if (!Array.isArray(latLngs) || latLngs.length < 4) return null;
 
-      const rawKm = turf.length(turf.lineString(ring), { units: 'kilometers' });
-      const activeMode = state.mode || 'walk';
-      state.distanceKm[activeMode] = Number(((state.distanceKm[activeMode] || 0) + rawKm).toFixed(2));
-      state.todayDistanceKm = Number(((state.todayDistanceKm || 0) + rawKm).toFixed(2));
+      // 1) Эхлэл цэг рүү буцаж нийлсэн эсэх (< 35м)
+      const startPt = turf.point([latLngs[0][1], latLngs[0][0]]);
+      const endPt = turf.point([latLngs[latLngs.length - 1][1], latLngs[latLngs.length - 1][0]]);
+      const startEndKm = turf.distance(startPt, endPt, { units: 'kilometers' });
 
-      const streakInfo = checkAndLightStreak();
-      saveState();
-      renderMapLayers();
-      renderUI();
-      await syncCurrentPlayerToFirestore();
-      showToast(`Тойрог хаагдлаа! +${rawKm.toFixed(2)} км • ${streakInfo.message}`);
+      if (startEndKm <= 0.035 && latLngs.length >= 4) {
+        const ring = latLngs.map(([lat, lng]) => [lng, lat]);
+        ring.push(ring[0]);
+        const poly = turf.polygon([ring]);
+        if (turf.area(poly) > 150) return poly;
+      }
+
+      // 2) Зам өөрөө огтлолцсон гогцоо байгаа эсэх
+      const lineCoords = latLngs.map(([lat, lng]) => [lng, lat]);
+      const line = turf.lineString(lineCoords);
+      const intersects = turf.lineIntersect(line, line);
+      if (intersects?.features?.length) {
+        const ixPt = intersects.features[0];
+        let bestIdx = -1;
+        let bestDist = Infinity;
+        for (let i = 0; i < lineCoords.length - 2; i++) {
+          const d = turf.distance(turf.point(lineCoords[i]), ixPt, { units: 'kilometers' });
+          if (d < bestDist) { bestDist = d; bestIdx = i; }
+        }
+        if (bestIdx >= 0 && lineCoords.length - bestIdx >= 4) {
+          const loopCoords = lineCoords.slice(bestIdx);
+          loopCoords.push(loopCoords[0]);
+          const poly = turf.polygon([loopCoords]);
+          if (turf.area(poly) > 150) return poly;
+        }
+      }
+
+      // 3) Өмнөх эзэмшлийн нутагтай холбогдсон буфер дүрс
+      if (state.playerPoly) {
+        const touchesOwn = turf.booleanIntersects(line, state.playerPoly);
+        if (touchesOwn && turf.length(line, { units: 'kilometers' }) >= 0.06) {
+          const buffered = turf.buffer(line, 0.035, { units: 'kilometers' });
+          if (buffered && turf.area(buffered) > 200) return buffered;
+        }
+      }
+
+      return null;
+    }
+
+    async function commitClaimedPolygon(poly, labelText) {
+      if (isCommittingLoop || !poly) return;
+      isCommittingLoop = true;
+      try {
+        ensureTodayBucket();
+        if (state.rivalPoly) state.rivalPoly = safeDiff(state.rivalPoly, poly);
+        state.playerPoly = safeUnion(state.playerPoly, poly);
+        state.captures = (state.captures || 0) + 1;
+
+        const perimeterKm = turf.length(turf.polygonToLine(poly), { units: 'kilometers' });
+        const activeMode = state.mode || 'walk';
+        state.distanceKm[activeMode] = Number(((state.distanceKm[activeMode] || 0) + perimeterKm).toFixed(2));
+        state.todayDistanceKm = Number(((state.todayDistanceKm || 0) + perimeterKm).toFixed(2));
+
+        const streakInfo = checkAndLightStreak();
+        state.trackCoords = state.lastCoords ? [state.lastCoords] : [];
+        saveState();
+        renderMapLayers();
+        renderUI();
+        await syncCurrentPlayerToFirestore();
+        showToast(`${labelText} +${perimeterKm.toFixed(2)} км • ${streakInfo.message}`);
+      } finally {
+        isCommittingLoop = false;
+      }
     }
 
     function showToast(msg) { document.getElementById('toast').textContent = msg; }
@@ -1211,25 +1260,48 @@
         state.trackCoords = state.lastCoords ? [state.lastCoords] : [];
         if (navigator.geolocation) {
           state.watchId = navigator.geolocation.watchPosition(
-            (pos) => {
+            async (pos) => {
               const pt = [pos.coords.latitude, pos.coords.longitude];
+              const prev = state.trackCoords[state.trackCoords.length - 1];
+              if (prev) {
+                const segKm = turf.distance(turf.point([prev[1], prev[0]]), turf.point([pt[1], pt[0]]), { units: 'kilometers' });
+                if (segKm < 0.004) return;
+                ensureTodayBucket();
+                state.distanceKm[state.mode] = Number(((state.distanceKm[state.mode] || 0) + segKm).toFixed(3));
+                state.todayDistanceKm = Number(((state.todayDistanceKm || 0) + segKm).toFixed(3));
+              }
               state.trackCoords.push(pt);
               setUserLocation(pt[0], pt[1], false);
-              renderMapLayers();
+
+              const closedPoly = extractClosedLoopPolygon(state.trackCoords);
+              if (closedPoly) {
+                await commitClaimedPolygon(closedPoly, 'Зам нийлж шинэ нутаг боллоо!');
+              } else {
+                saveState();
+                renderMapLayers();
+                renderUI();
+              }
             },
             (err) => showToast(formatGpsError(err)),
             { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 }
           );
         }
-        showToast('Зам бичих горим эхэллээ.');
+        showToast('Зам бичиж байна — нийлэхэд автоматаар эзэлнэ.');
       } else {
         state.tracking = false;
         if (state.watchId !== null && navigator.geolocation) {
           navigator.geolocation.clearWatch(state.watchId);
           state.watchId = null;
         }
-        if (state.trackCoords.length >= 3) applyLoopPolygon(state.trackCoords);
-        else showToast('Бичлэг дууслаа (3-аас олон цэг хэрэгтэй).');
+        const closedPoly = extractClosedLoopPolygon(state.trackCoords);
+        if (closedPoly) {
+          commitClaimedPolygon(closedPoly, 'Тойрог хаагдаж эзлэгдлээ!');
+        } else {
+          state.trackCoords = [];
+          saveState();
+          renderMapLayers();
+          showToast('Бичлэг дууслаа (нийлсэн гогцоо үүсээгүй).');
+        }
       }
       renderUI();
     });
