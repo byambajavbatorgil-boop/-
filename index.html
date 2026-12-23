@@ -1059,6 +1059,26 @@
       return 'GPS уншихад алдаа гарлаа.';
     }
 
+    async function checkGeoPermissionState() {
+      if (!navigator.permissions?.query) return 'unknown';
+      try {
+        const status = await navigator.permissions.query({ name: 'geolocation' });
+        return status.state || 'unknown';
+      } catch {
+        return 'unknown';
+      }
+    }
+
+    function describeGeoUnavailable(permState) {
+      if (permState === 'denied') {
+        return 'GPS хаалттай байна: Settings → Safari → Location эсвэл сайтын тохиргооноос Allow болгоно уу.';
+      }
+      if (window.self !== window.top) {
+        return 'Суулгагдсан/iframe хөтөч дээр Safari заримдаа GPS цонх гаргадаггүй — энгийн Safari tab дээр нээнэ үү.';
+      }
+      return 'GPS цонх гарсангүй: Location Services асаалттай эсэх болон HTTPS холболтыг шалгана уу.';
+    }
+
     function setUserLocation(lat, lng, shouldCenter = false) {
       state.lastCoords = [lat, lng];
       if (!map) return;
@@ -1749,63 +1769,106 @@
       });
     });
 
-    document.getElementById('toggleTrackBtn').addEventListener('click', () => {
+    document.getElementById('toggleTrackBtn').addEventListener('click', async () => {
       if (!state.tracking) {
+        if (!navigator.geolocation) return showToast('GPS дэмжихгүй байна.');
+        const permState = await checkGeoPermissionState();
+        if (permState === 'denied') {
+          return showToast(describeGeoUnavailable(permState));
+        }
+
         state.tracking = true;
         state.lastGpsTs = Date.now();
         state.trackCoords = state.lastCoords ? [state.lastCoords] : [];
-        if (navigator.geolocation) {
-          state.watchId = navigator.geolocation.watchPosition(async (pos) => {
-            const pt = [pos.coords.latitude, pos.coords.longitude];
-            const prev = state.trackCoords[state.trackCoords.length - 1];
-            const nowTs = Date.now();
-            if (prev) {
-              const segKm = turf.distance(turf.point([prev[1], prev[0]]), turf.point([pt[1], pt[0]]), { units: 'kilometers' });
-              if (segKm < 0.004) return;
 
-              const dtHours = Math.max(0.0001, (nowTs - (state.lastGpsTs || nowTs - 2000)) / 3600000);
-              const speedKmh = segKm / dtHours;
-              const maxSpeeds = { walk: 12, run: 25, bike: 55 };
-              const maxAllowed = maxSpeeds[state.mode] || 15;
-              if (speedKmh > maxAllowed) {
-                showToast(`Хэт хурдан байна (${Math.round(speedKmh)} км/ц) — цэг алгаслаа.`);
-                return;
-              }
+        let gotFirstFix = false;
+        const promptHintTimer = setTimeout(() => {
+          if (!gotFirstFix && state.tracking) {
+            showToast(describeGeoUnavailable(permState));
+          }
+        }, 4500);
 
-              ensureTodayBucket();
-              const wasLit = state.lastActiveDate === getLocalDateKey();
-              state.distanceKm[state.mode] = Number(((state.distanceKm[state.mode] || 0) + segKm).toFixed(3));
-              state.todayDistanceKm = Number(((state.todayDistanceKm || 0) + segKm * (MODE_FACTORS[state.mode] || 1.0)).toFixed(3));
-              if (!wasLit && state.todayDistanceKm >= Number(state.dailyGoalKm || 2.0)) showToast(checkAndLightStreak().message);
+        state.watchId = navigator.geolocation.watchPosition(async (pos) => {
+          gotFirstFix = true;
+          clearTimeout(promptHintTimer);
+          const pt = [pos.coords.latitude, pos.coords.longitude];
+          const prev = state.trackCoords[state.trackCoords.length - 1];
+          const nowTs = Date.now();
+          if (prev) {
+            const segKm = turf.distance(turf.point([prev[1], prev[0]]), turf.point([pt[1], pt[0]]), { units: 'kilometers' });
+            if (segKm < 0.004) return;
+
+            const dtHours = Math.max(0.0001, (nowTs - (state.lastGpsTs || nowTs - 2000)) / 3600000);
+            const speedKmh = segKm / dtHours;
+            const maxSpeeds = { walk: 12, run: 25, bike: 55 };
+            const maxAllowed = maxSpeeds[state.mode] || 15;
+            if (speedKmh > maxAllowed) {
+              showToast(`Хэт хурдан байна (${Math.round(speedKmh)} км/ц) — цэг алгаслаа.`);
+              return;
             }
-            state.lastGpsTs = nowTs;
-            state.trackCoords.push(pt);
-            setUserLocation(pt[0], pt[1], false);
-            const closedPoly = extractClosedLoopPolygon(state.trackCoords);
-            if (closedPoly) await commitClaimedPolygon(closedPoly, 'Зам нийлж шинэ нутаг боллоо!');
-            else { saveState(); renderMapLayers(); renderUI(); }
-          }, (err) => showToast(formatGpsError(err)), { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 });
-        }
+
+            ensureTodayBucket();
+            const wasLit = state.lastActiveDate === getLocalDateKey();
+            state.distanceKm[state.mode] = Number(((state.distanceKm[state.mode] || 0) + segKm).toFixed(3));
+            state.todayDistanceKm = Number(((state.todayDistanceKm || 0) + segKm * (MODE_FACTORS[state.mode] || 1.0)).toFixed(3));
+            if (!wasLit && state.todayDistanceKm >= Number(state.dailyGoalKm || 2.0)) showToast(checkAndLightStreak().message);
+          }
+          state.lastGpsTs = nowTs;
+          state.trackCoords.push(pt);
+          setUserLocation(pt[0], pt[1], false);
+          const closedPoly = extractClosedLoopPolygon(state.trackCoords);
+          if (closedPoly) await commitClaimedPolygon(closedPoly, 'Зам нийлж шинэ нутаг боллоо!');
+          else { saveState(); renderMapLayers(); renderUI(); }
+        }, (err) => {
+          clearTimeout(promptHintTimer);
+          showToast(`${formatGpsError(err)} (${permState})`);
+        }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 });
+
         showToast('Зам бичиж байна — нийлэхэд автоматаар эзэлнэ.');
+        renderUI();
       } else {
         state.tracking = false;
-        if (state.watchId !== null && navigator.geolocation) { navigator.geolocation.clearWatch(state.watchId); state.watchId = null; }
+        if (state.watchId !== null && navigator.geolocation) {
+          navigator.geolocation.clearWatch(state.watchId);
+          state.watchId = null;
+        }
         const closedPoly = extractClosedLoopPolygon(state.trackCoords);
         if (closedPoly) commitClaimedPolygon(closedPoly, 'Тойрог хаагдаж эзлэгдлээ!');
         else { state.trackCoords = []; saveState(); renderMapLayers(); showToast('Бичлэг дууслаа.'); }
+        renderUI();
       }
-      renderUI();
     });
 
-    document.getElementById('gpsBtn').addEventListener('click', () => {
+    document.getElementById('gpsBtn').addEventListener('click', async () => {
       showToast('GPS хайж байна...');
       if (Array.isArray(state.lastCoords) && map) {
         map.setView(state.lastCoords, Math.max(map.getZoom(), 15), { animate: true });
       }
       if (!navigator.geolocation) return showToast('GPS дэмжихгүй байна.');
+
+      const permState = await checkGeoPermissionState();
+      if (permState === 'denied') {
+        return showToast(describeGeoUnavailable(permState));
+      }
+
+      let settled = false;
+      const fallbackTimer = setTimeout(() => {
+        if (!settled) showToast(describeGeoUnavailable(permState));
+      }, 4500);
+
       navigator.geolocation.getCurrentPosition(
-        (pos) => { setUserLocation(pos.coords.latitude, pos.coords.longitude, true); saveState(); showToast(`GPS ±${Math.round(pos.coords.accuracy)}м`); },
-        (err) => showToast(formatGpsError(err)),
+        (pos) => {
+          settled = true;
+          clearTimeout(fallbackTimer);
+          setUserLocation(pos.coords.latitude, pos.coords.longitude, true);
+          saveState();
+          showToast(`GPS ±${Math.round(pos.coords.accuracy)}м`);
+        },
+        (err) => {
+          settled = true;
+          clearTimeout(fallbackTimer);
+          showToast(`${formatGpsError(err)} (${permState})`);
+        },
         { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 }
       );
     });
