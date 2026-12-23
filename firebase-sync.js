@@ -6,7 +6,9 @@ import {
   createUserWithEmailAndPassword,
   signInWithPopup,
   GoogleAuthProvider,
-  signOut
+  signOut,
+  sendPasswordResetEmail,
+  updatePassword
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import {
   getFirestore,
@@ -96,6 +98,20 @@ export async function logoutUser() {
   await signOut(auth);
 }
 
+export async function resetPasswordByEmail(email) {
+  const cleanEmail = String(email || "").trim();
+  if (!cleanEmail) throw new Error("Имэйл хаягаа оруулна уу.");
+  await sendPasswordResetEmail(auth, cleanEmail);
+}
+
+export async function changeCurrentPassword(newPassword) {
+  if (!auth.currentUser) throw new Error("Эхлээд нэвтэрнэ үү.");
+  if (!newPassword || newPassword.length < 6) {
+    throw new Error("Шинэ нууц үг 6-аас дээш тэмдэгттэй байна.");
+  }
+  await updatePassword(auth.currentUser, newPassword);
+}
+
 export async function savePlayerProfile(uid, data = {}) {
   if (!uid) throw new Error("Missing user uid");
   await setDoc(
@@ -135,6 +151,8 @@ window.FirebaseSync = {
   loginWithEmail,
   loginWithGoogle,
   logoutUser,
+  resetPasswordByEmail,
+  changeCurrentPassword,
   savePlayerProfile,
   subscribePlayerProfile,
   subscribeAllPlayers,
