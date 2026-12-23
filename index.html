@@ -1,3 +1,8 @@
+Улаан дөрвөлжин (rivalPoly / rivalLayer)-ийг бүрэн устгасан, хуучин кэшид үлдсэн байсан ч дахин зурахгүй болгосон index.html кодыг доор өглөө.
+Хийсэн өөрчлөлтүүд
+ * defaultState.rivalPoly-г null болгож, loadState() дээр rivalPoly: null гэж дарж хуучин хадгалагдсан дөрвөлжинг цэвэрлэсэн.
+ * rivalLayer үүсгэх болон renderMapLayers() дотор зурах хэсгийг хассан.
+ * commitClaimedPolygon() дотор state.rivalPoly-г хасах үйлдлийг устгасан.
 <!doctype html>
 <html lang="mn">
 <head>
@@ -822,16 +827,14 @@
       playerPoly: turf.polygon([[
         [106.900, 47.883], [106.907, 47.883], [106.907, 47.888], [106.900, 47.888], [106.900, 47.883]
       ]]),
-      rivalPoly: turf.polygon([[
-        [106.906, 47.885], [106.915, 47.885], [106.915, 47.892], [106.906, 47.892], [106.906, 47.885]
-      ]])
+      rivalPoly: null
     };
 
     let state = loadState();
     ensureTodayBucket();
 
     let tempAvatarDataUrl = state.profile.avatar || '';
-    let map, playerLayer, othersLayer, rivalLayer, trackLine, userMarker = null;
+    let map, playerLayer, othersLayer, trackLine, userMarker = null;
     let isCommittingLoop = false;
 
     let currentAuthUser = null;
@@ -871,6 +874,7 @@
         return {
           ...structuredClone(defaultState),
           ...parsed,
+          rivalPoly: null,
           profile: { ...structuredClone(defaultState.profile), ...(parsed.profile || {}) },
           clanMeta: { ...structuredClone(defaultState.clanMeta), ...(parsed.clanMeta || {}) },
           customClans: Array.isArray(parsed.customClans) ? parsed.customClans : [],
@@ -896,7 +900,7 @@
     }
 
     function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, watchId: null }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, rivalPoly: null, watchId: null }));
     }
 
     function setAuthStatus(msg) {
@@ -1141,7 +1145,6 @@
     }
 
     function safeUnion(a, b) { try { return turf.union(turf.featureCollection([a, b])) || a; } catch { return a; } }
-    function safeDiff(a, b) { try { return turf.difference(turf.featureCollection([a, b])); } catch { return a; } }
 
     function colorFromUid(id) {
       const palette = ['#22d3ee', '#a855f7', '#f97316', '#10b981', '#ec4899', '#38bdf8'];
@@ -1219,7 +1222,6 @@
         }
       }).addTo(map);
       playerLayer = L.geoJSON(null, { style: { color: '#e6b84c', weight: 2, fillColor: '#2563eb', fillOpacity: 0.42 } }).addTo(map);
-      rivalLayer = L.geoJSON(null, { style: { color: '#ef4444', weight: 2, fillColor: '#ef4444', fillOpacity: 0.28 } }).addTo(map);
       trackLine = L.polyline([], { color: '#facc15', weight: 3, dashArray: '5 5' }).addTo(map);
       setUserLocation(startPt[0], startPt[1], false);
       renderMapLayers();
@@ -1228,9 +1230,7 @@
 
     function renderMapLayers() {
       playerLayer.clearLayers();
-      rivalLayer.clearLayers();
       if (state.playerPoly) playerLayer.addData(state.playerPoly);
-      if (state.rivalPoly) rivalLayer.addData(state.rivalPoly);
       renderRemoteTerritories();
       trackLine.setLatLngs(state.trackCoords);
       document.getElementById('mapFrame').className = 'map-frame ' + (state.darkMap ? 'map-dark' : 'map-light');
@@ -1287,7 +1287,6 @@
           }).filter(Boolean);
 
         const stealNote = capturedFrom.length ? ` (${capturedFrom.slice(0, 2).join(', ')}-ийн бүсээс булаалаа)` : '';
-        if (state.rivalPoly) state.rivalPoly = safeDiff(state.rivalPoly, poly);
         state.playerPoly = safeUnion(state.playerPoly, poly);
         state.captures = (state.captures || 0) + 1;
 
@@ -1882,3 +1881,4 @@
   </script>
 </body>
 </html>
+
