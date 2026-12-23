@@ -28,14 +28,13 @@ import {
   arrayUnion
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-// Өөрийн Firebase тохиргоог энд тавина
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT.appspot.com",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyATMlCzVvmD6gXW8knqtOMdOl53f-W7ho0",
+  authDomain: "bat-orgil-21802.firebaseapp.com",
+  projectId: "bat-orgil-21802",
+  storageBucket: "bat-orgil-21802.firebasestorage.app",
+  messagingSenderId: "1057153589225",
+  appId: "1:1057153589225:web:0af984923df704e2d23578"
 };
 
 const app = initializeApp(firebaseConfig);
@@ -117,7 +116,6 @@ function subscribeAllPlayers(cb) {
   });
 }
 
-// --- ОВОГ / БАГ (CLANS) ---
 async function saveClan(clanId, clanData) {
   const safeId = String(clanId || clanData.name || "clan")
     .trim()
@@ -154,7 +152,6 @@ function subscribeClans(cb) {
   });
 }
 
-// --- ОВГИЙН ЧАТ ---
 async function sendClanMessage(clanId, msg) {
   const safeId = String(clanId || "default").trim();
   return addDoc(collection(db, "clans", safeId, "messages"), {
@@ -177,7 +174,6 @@ function subscribeClanMessages(clanId, cb) {
   });
 }
 
-// --- НАЙЗЫН ХҮСЭЛТ (FRIEND REQUESTS) ---
 async function sendFriendRequest(queryOrUid, payload = {}) {
   const fromUid = auth.currentUser?.uid;
   if (!fromUid) throw new Error("Not authenticated");
@@ -231,7 +227,6 @@ async function respondFriendRequest(reqId, accept) {
   }
 }
 
-// --- БУЛААЛТЫН ТҮҮХ (FEED) ---
 async function saveFeedEvent(uid, entry) {
   return addDoc(collection(db, "feed"), {
     uid,
