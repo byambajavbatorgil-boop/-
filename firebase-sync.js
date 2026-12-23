@@ -13,6 +13,7 @@ import {
   doc,
   getDoc,
   setDoc,
+  collection,
   onSnapshot,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
@@ -35,9 +36,10 @@ const googleProvider = new GoogleAuthProvider();
 export async function registerWithEmail(email, password, profile = {}) {
   const cred = await createUserWithEmailAndPassword(auth, email, password);
   await savePlayerProfile(cred.user.uid, {
+    uid: cred.user.uid,
     email: cred.user.email,
     displayName: profile.displayName || cred.user.email.split("@")[0],
-    ...profile
+    score: Number(profile.score) || 0
   });
   return cred.user;
 }
@@ -52,8 +54,10 @@ export async function loginWithGoogle() {
   const snap = await getDoc(doc(db, "players", cred.user.uid));
   if (!snap.exists()) {
     await savePlayerProfile(cred.user.uid, {
+      uid: cred.user.uid,
       email: cred.user.email,
-      displayName: cred.user.displayName || "Player"
+      displayName: cred.user.displayName || "Player",
+      score: 0
     });
   }
   return cred.user;
@@ -65,10 +69,10 @@ export async function logoutUser() {
 
 export async function savePlayerProfile(uid, data) {
   if (!uid) throw new Error("Missing user uid");
-  const ref = doc(db, "players", uid);
   await setDoc(
-    ref,
+    doc(db, "players", uid),
     {
+      uid,
       ...data,
       updatedAt: serverTimestamp()
     },
@@ -76,17 +80,18 @@ export async function savePlayerProfile(uid, data) {
   );
 }
 
-export async function loadPlayerProfile(uid) {
-  if (!uid) return null;
-  const snap = await getDoc(doc(db, "players", uid));
-  return snap.exists() ? snap.data() : null;
-}
-
 export function subscribePlayerProfile(uid, callback) {
   if (!uid) return () => {};
-  const ref = doc(db, "players", uid);
-  return onSnapshot(ref, (snap) => {
+  return onSnapshot(doc(db, "players", uid), (snap) => {
     callback(snap.exists() ? snap.data() : null);
+  });
+}
+
+export function subscribeAllPlayers(callback) {
+  return onSnapshot(collection(db, "players"), (snap) => {
+    const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    list.sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
+    callback(list);
   });
 }
 
@@ -103,7 +108,7 @@ window.FirebaseSync = {
   loginWithGoogle,
   logoutUser,
   savePlayerProfile,
-  loadPlayerProfile,
   subscribePlayerProfile,
+  subscribeAllPlayers,
   watchAuth
 };
