@@ -45,6 +45,11 @@
       padding-bottom: calc(84px + var(--safe-bottom));
     }
 
+    body.locked .app,
+    body.locked .bottom-nav {
+      display: none;
+    }
+
     .app { max-width: 560px; margin: 0 auto; padding: 0 14px; }
 
     .header {
@@ -308,8 +313,8 @@
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.72);
-      backdrop-filter: blur(6px);
+      background: rgba(0, 0, 0, 0.82);
+      backdrop-filter: blur(8px);
       display: none;
       align-items: center;
       justify-content: center;
@@ -332,7 +337,7 @@
     .toast { margin-top: 8px; font-size: 12px; color: var(--gold); min-height: 18px; }
   </style>
 </head>
-<body>
+<body class="locked">
   <div class="app">
     <header class="header">
       <div class="brand" id="openMyProfileBtn" title="Миний профайл & Нэвтрэлт">
@@ -427,14 +432,14 @@
   </div>
 
   <!-- НЭВТРЭХ / ПРОФАЙЛ MODAL -->
-  <div class="modal-backdrop" id="authModal">
+  <div class="modal-backdrop open" id="authModal">
     <div class="modal">
       <div class="card-title">
         <span id="authTitle">Талын Эзэнд нэвтрэх</span>
-        <button class="sm" id="closeAuthBtn">✕</button>
+        <button class="sm" id="closeAuthBtn" type="button" style="display:none;">✕</button>
       </div>
 
-      <div class="auth-status" id="firebaseAuthStatus">Firebase: Холбогдож байна...</div>
+      <div class="auth-status" id="firebaseAuthStatus">Аппыг ашиглахын тулд заавал нэвтэрнэ үү.</div>
 
       <div class="profile-head">
         <div id="authAvatarPreview"></div>
@@ -458,6 +463,13 @@
         <button class="primary" id="firebaseLoginBtn" type="button">Имэйлээр нэвтрэх</button>
         <button id="firebaseRegisterBtn" type="button">Бүртгүүлэх</button>
         <button class="span-2" id="firebaseGoogleBtn" type="button">Google-ээр нэвтрэх</button>
+        <button class="span-2" id="forgotPasswordBtn" type="button">Нууц үгээ мартсан / Имэйлээр шинэчлэх</button>
+      </div>
+
+      <div id="changePasswordBox" style="display:none;margin-bottom:10px;">
+        <label class="sub-note">Шинэ нууц үг (нэвтэрсэн үед солих)</label>
+        <input type="password" id="newPasswordInput" placeholder="Шинэ нууц үг (6+ тэмдэгт)" autocomplete="new-password" />
+        <button class="sm" style="width:100%;" id="changePasswordBtn" type="button">Нууц үг шинэчлэх</button>
       </div>
 
       <button class="gold" style="width:100%;" id="saveProfileBtn" type="button">Профайл хадгалах &amp; Sync</button>
@@ -470,7 +482,7 @@
     <div class="modal">
       <div class="card-title">
         <span id="vpRankTitle">Тоглогчийн профайл</span>
-        <button class="sm" id="closeVpBtn">✕</button>
+        <button class="sm" id="closeVpBtn" type="button">✕</button>
       </div>
       <div class="profile-head">
         <div id="vpAvatarWrap"></div>
@@ -603,6 +615,28 @@
       return window.FirebaseSync || null;
     }
 
+    function applyAuthGate(user) {
+      const closeBtn = document.getElementById('closeAuthBtn');
+      const changePassBox = document.getElementById('changePasswordBox');
+      const logoutBtn = document.getElementById('firebaseLogoutBtn');
+      const authModal = document.getElementById('authModal');
+
+      if (!user) {
+        document.body.classList.add('locked');
+        if (closeBtn) closeBtn.style.display = 'none';
+        if (changePassBox) changePassBox.style.display = 'none';
+        if (logoutBtn) logoutBtn.style.display = 'none';
+        authModal.classList.add('open');
+        return;
+      }
+
+      document.body.classList.remove('locked');
+      if (closeBtn) closeBtn.style.display = '';
+      if (changePassBox) changePassBox.style.display = '';
+      if (logoutBtn) logoutBtn.style.display = '';
+      setTimeout(() => map?.invalidateSize(), 80);
+    }
+
     async function syncCurrentPlayerToFirestore() {
       const sync = getSync();
       if (!currentAuthUser || !sync?.savePlayerProfile) return;
@@ -618,9 +652,11 @@
           run: Number((state.distanceKm.run || 0).toFixed(2)),
           bike: Number((state.distanceKm.bike || 0).toFixed(2)),
           streak: state.streak || 0,
+          lastActiveDate: state.lastActiveDate || null,
           captures: state.captures || 0,
           score: Number(prog.areaKm2.toFixed(2)),
-          rank: prog.rank
+          rank: prog.rank,
+          playerPolyJson: state.playerPoly ? JSON.stringify(state.playerPoly) : ''
         });
       } catch (err) {
         console.error('Firestore sync error:', err);
@@ -902,14 +938,30 @@
       document.getElementById('profileNameInput').value = state.profile.name || '';
       document.getElementById('profileEmailInput').value = state.profile.email || currentAuthUser?.email || '';
       document.getElementById('profilePasswordInput').value = '';
+      document.getElementById('newPasswordInput').value = '';
       document.getElementById('authTitle').textContent = currentAuthUser ? 'Миний профайл & Sync' : 'Талын Эзэнд нэвтрэх';
+      applyAuthGate(currentAuthUser);
       document.getElementById('authModal').classList.add('open');
     }
 
     // UI events
     document.getElementById('openMyProfileBtn').addEventListener('click', openAuthModal);
     document.getElementById('editProfileFromBoardBtn').addEventListener('click', openAuthModal);
-    document.getElementById('closeAuthBtn').addEventListener('click', () => document.getElementById('authModal').classList.remove('open'));
+
+    document.getElementById('closeAuthBtn').addEventListener('click', () => {
+      if (!currentAuthUser) {
+        setAuthStatus('Аппыг ашиглахын тулд заавал нэвтэрч эсвэл бүртгүүлнэ үү.');
+        return;
+      }
+      document.getElementById('authModal').classList.remove('open');
+    });
+
+    document.getElementById('authModal').addEventListener('click', (e) => {
+      if (e.target.id === 'authModal' && currentAuthUser) {
+        document.getElementById('authModal').classList.remove('open');
+      }
+    });
+
     document.getElementById('closeVpBtn').addEventListener('click', () => document.getElementById('viewProfileModal').classList.remove('open'));
 
     document.getElementById('pickAvatarBtn').addEventListener('click', () => document.getElementById('avatarInput').click());
@@ -965,17 +1017,49 @@
       }
     });
 
+    document.getElementById('forgotPasswordBtn').addEventListener('click', async () => {
+      const sync = getSync();
+      const email = document.getElementById('profileEmailInput').value.trim();
+      if (!sync?.resetPasswordByEmail) return setAuthStatus('firebase-sync.js шинэчлэгдээгүй байна.');
+      try {
+        setAuthStatus('Сэргээх холбоос илгээж байна...');
+        await sync.resetPasswordByEmail(email);
+        setAuthStatus(`Нууц үг сэргээх холбоосыг ${email} руу илгээлээ.`);
+      } catch (err) {
+        setAuthStatus('Алдаа: ' + (err?.code || err?.message || err));
+      }
+    });
+
+    document.getElementById('changePasswordBtn').addEventListener('click', async () => {
+      const sync = getSync();
+      const newPass = document.getElementById('newPasswordInput').value;
+      if (!sync?.changeCurrentPassword) return setAuthStatus('firebase-sync.js шинэчлэгдээгүй байна.');
+      try {
+        setAuthStatus('Нууц үг шинэчилж байна...');
+        await sync.changeCurrentPassword(newPass);
+        document.getElementById('newPasswordInput').value = '';
+        setAuthStatus('Нууц үг амжилттай шинэчлэгдлээ!');
+      } catch (err) {
+        if (err?.code === 'auth/requires-recent-login') {
+          setAuthStatus('Аюулгүй байдлын үүднээс гараад дахин нэвтэрсний дараа нууц үгээ солино уу.');
+        } else {
+          setAuthStatus('Алдаа: ' + (err?.code || err?.message || err));
+        }
+      }
+    });
+
     document.getElementById('firebaseLogoutBtn').addEventListener('click', async () => {
       const sync = getSync();
       try {
         if (sync?.logoutUser) await sync.logoutUser();
-        setAuthStatus('Гарлаа.');
+        setAuthStatus('Гарлаа. Дахин нэвтэрнэ үү.');
       } catch (err) {
         setAuthStatus('Алдаа: ' + (err?.code || err?.message || err));
       }
     });
 
     document.getElementById('saveProfileBtn').addEventListener('click', async () => {
+      if (!currentAuthUser) return setAuthStatus('Эхлээд нэвтэрнэ үү.');
       const name = document.getElementById('profileNameInput').value.trim();
       const email = document.getElementById('profileEmailInput').value.trim();
       if (!name) return alert('Нэрээ заавал оруулна уу!');
@@ -1108,13 +1192,16 @@
         stopAllPlayersSub?.(); stopAllPlayersSub = null;
         stopMyProfileSub?.(); stopMyProfileSub = null;
 
+        applyAuthGate(user);
+
         if (!user) {
           remotePlayers = [];
-          setAuthStatus('Firebase: Нэвтрээгүй байна.');
+          setAuthStatus('Аппыг ашиглахын тулд заавал нэвтэрнэ үү.');
           renderUI();
           return;
         }
 
+        document.getElementById('authModal').classList.remove('open');
         setAuthStatus(`Firebase: Нэвтэрсэн (${user.email || user.uid})`);
         if (!state.profile.email && user.email) state.profile.email = user.email;
         if (!state.profile.name && user.displayName) state.profile.name = user.displayName;
@@ -1125,6 +1212,9 @@
             if (docData?.displayName && !state.profile.name) {
               state.profile.name = docData.displayName;
               saveState();
+            }
+            if (docData?.playerPolyJson && !state.playerPoly) {
+              try { state.playerPoly = JSON.parse(docData.playerPolyJson); } catch {}
             }
             renderUI();
           });
