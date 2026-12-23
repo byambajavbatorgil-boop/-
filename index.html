@@ -766,7 +766,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7/turf.min.js" crossorigin="anonymous"></script>
   <script type="module" src="./firebase-sync.js"></script>
   <script type="module">
-    const STORAGE_KEY = 'taliin_ezen_state_v8';
+    const STORAGE_KEY = 'taliin_ezen_state_v9';
     const CENTER = [47.8864, 106.9057];
     const MODE_FACTORS = { walk: 1.0, run: 1.15, bike: 0.85 };
 
@@ -825,9 +825,7 @@
       captureFeed: [],
       showDemoPlayers: false,
       offlineQueue: [],
-      playerPoly: turf.polygon([[
-        [106.900, 47.883], [106.907, 47.883], [106.907, 47.888], [106.900, 47.888], [106.900, 47.883]
-      ]]),
+      playerPoly: null,
       rivalPoly: null
     };
 
@@ -869,12 +867,13 @@
 
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('taliin_ezen_state_v7') || localStorage.getItem('taliin_ezen_state_v6');
+        const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return structuredClone(defaultState);
         const parsed = JSON.parse(raw);
         return {
           ...structuredClone(defaultState),
           ...parsed,
+          playerPoly: parsed.playerPoly || null,
           rivalPoly: null,
           profile: { ...structuredClone(defaultState.profile), ...(parsed.profile || {}) },
           clanMeta: { ...structuredClone(defaultState.clanMeta), ...(parsed.clanMeta || {}) },
@@ -1145,7 +1144,11 @@
       };
     }
 
-    function safeUnion(a, b) { try { return turf.union(turf.featureCollection([a, b])) || a; } catch { return a; } }
+    function safeUnion(a, b) {
+      if (!a) return b;
+      if (!b) return a;
+      try { return turf.union(turf.featureCollection([a, b])) || a; } catch { return a; }
+    }
 
     function colorFromUid(id) {
       const palette = ['#22d3ee', '#a855f7', '#f97316', '#10b981', '#ec4899', '#38bdf8'];
