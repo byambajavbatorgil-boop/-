@@ -636,7 +636,7 @@
     ensureTodayBucket();
 
     let tempAvatarDataUrl = state.profile.avatar || '';
-    let map, playerLayer, rivalLayer, trackLine, userMarker = null;
+    let map, playerLayer, othersLayer, rivalLayer, trackLine, userMarker = null;
     let isCommittingLoop = false;
 
     let currentAuthUser = null;
@@ -861,10 +861,83 @@
     function safeUnion(a, b) { try { return turf.union(turf.featureCollection([a, b])) || a; } catch { return a; } }
     function safeDiff(a, b) { try { return turf.difference(turf.featureCollection([a, b])); } catch { return a; } }
 
+    function colorFromUid(id) {
+      const palette = ['#22d3ee', '#a855f7', '#f97316', '#10b981', '#ec4899', '#38bdf8'];
+      let hash = 0;
+      const str = String(id || '');
+      for (let i = 0; i < str.length; i++) hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
+      return palette[hash % palette.length];
+    }
+
+    function parsePlayerGeometry(rawJson) {
+      if (!rawJson) return null;
+      try {
+        const parsed = JSON.parse(rawJson);
+        if (!parsed) return null;
+        if (parsed.type === 'Feature') return parsed.geometry || null;
+        if (parsed.type === 'FeatureCollection') return parsed.features?.[0]?.geometry || null;
+        return parsed;
+      } catch {
+        return null;
+      }
+    }
+
+    function renderRemoteTerritories() {
+      if (!othersLayer) return;
+      othersLayer.clearLayers();
+      const myUid = currentAuthUser?.uid || '';
+      const myPoly = state.playerPoly;
+
+      remotePlayers.forEach((p) => {
+        const pid = p.uid || p.id;
+        if (!pid || pid === myUid) return;
+        const geom = parsePlayerGeometry(p.playerPolyJson);
+        if (!geom) return;
+
+        let feature = {
+          type: 'Feature',
+          properties: {
+            uid: pid,
+            name: p.displayName || p.name || (p.email ? p.email.split('@')[0] : 'Тоглогч'),
+            rank: p.rank || 'Хээрийн отог',
+            area: Number(p.area ?? p.score ?? 0)
+          },
+          geometry: geom
+        };
+
+        // Чиний эзэлсэн хэсэгтэй давхцахгүйгээр харагдахуйц хасах
+        if (myPoly) {
+          try {
+            const diffed = turf.difference(turf.featureCollection([feature, myPoly]));
+            if (!diffed) return;
+            feature = { ...diffed, properties: feature.properties };
+          } catch {
+            // Геометрийн зөрүү гарвал анхны хэлбэрээр нь үлдээнэ
+          }
+        }
+
+        othersLayer.addData(feature);
+      });
+
+      othersLayer.setStyle((feature) => {
+        const stroke = colorFromUid(feature?.properties?.uid || feature?.properties?.name || 'other');
+        return { color: stroke, weight: 2, fillColor: stroke, fillOpacity: 0.22 };
+      });
+    }
+
     function initMap() {
       const startPt = Array.isArray(state.lastCoords) ? state.lastCoords : CENTER;
       map = L.map('map', { zoomControl: false }).setView(startPt, 14);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(map);
+      othersLayer = L.geoJSON(null, {
+        onEachFeature: (feature, layer) => {
+          const p = feature.properties || {};
+          layer.bindPopup(
+            `<strong>${escapeHtml(p.name || 'Тоглогч')}</strong><br/>` +
+            `${escapeHtml(p.rank || 'Хээрийн отог')} • ${Number(p.area || 0).toFixed(2)} км²`
+          );
+        }
+      }).addTo(map);
       playerLayer = L.geoJSON(null, { style: { color: '#e6b84c', weight: 2, fillColor: '#2563eb', fillOpacity: 0.42 } }).addTo(map);
       rivalLayer = L.geoJSON(null, { style: { color: '#ef4444', weight: 2, fillColor: '#ef4444', fillOpacity: 0.28 } }).addTo(map);
       trackLine = L.polyline([], { color: '#facc15', weight: 3, dashArray: '5 5' }).addTo(map);
@@ -878,6 +951,7 @@
       rivalLayer.clearLayers();
       if (state.playerPoly) playerLayer.addData(state.playerPoly);
       if (state.rivalPoly) rivalLayer.addData(state.rivalPoly);
+      renderRemoteTerritories();
       trackLine.setLatLngs(state.trackCoords);
       document.getElementById('mapFrame').className = 'map-frame ' + (state.darkMap ? 'map-dark' : 'map-light');
     }
@@ -935,6 +1009,27 @@
       isCommittingLoop = true;
       try {
         ensureTodayBucket();
+        const myUid = currentAuthUser?.uid || '';
+        const capturedFrom = remotePlayers
+          .filter((p) => (p.uid || p.id) && (p.uid || p.id) !== myUid && p.playerPolyJson)
+          .map((p) => {
+            const geom = parsePlayerGeometry(p.playerPolyJson);
+            if (!geom) return null;
+            try {
+              const otherFeat = { type: 'Feature', properties: {}, geometry: geom };
+              return turf.booleanIntersects(poly, otherFeat)
+                ? (p.displayName || p.name || 'Тоглогч')
+                : null;
+            } catch {
+              return null;
+            }
+          })
+          .filter(Boolean);
+
+        const stealNote = capturedFrom.length
+          ? ` (${capturedFrom.slice(0, 2).join(', ')}-ийн бүсээс булаалаа)`
+          : '';
+
         if (state.rivalPoly) state.rivalPoly = safeDiff(state.rivalPoly, poly);
         state.playerPoly = safeUnion(state.playerPoly, poly);
         state.captures = (state.captures || 0) + 1;
@@ -950,7 +1045,7 @@
         renderMapLayers();
         renderUI();
         await syncCurrentPlayerToFirestore();
-        showToast(`${labelText} +${perimeterKm.toFixed(2)} км • ${streakInfo.message}`);
+        showToast(`${labelText}${stealNote} +${perimeterKm.toFixed(2)} км • ${streakInfo.message}`);
       } finally {
         isCommittingLoop = false;
       }
@@ -1433,6 +1528,7 @@
             if (docData?.playerPolyJson && !state.playerPoly) {
               try { state.playerPoly = JSON.parse(docData.playerPolyJson); } catch {}
             }
+            renderMapLayers();
             renderUI();
           });
         }
@@ -1440,6 +1536,7 @@
         if (sync.subscribeAllPlayers) {
           stopAllPlayersSub = sync.subscribeAllPlayers((players) => {
             remotePlayers = Array.isArray(players) ? players : [];
+            renderMapLayers();
             renderUI();
           });
         }
