@@ -740,7 +740,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7/turf.min.js" crossorigin="anonymous"></script>
   <script type="module" src="./firebase-sync.js"></script>
   <script type="module">
-    const STORAGE_KEY = 'taliin_ezen_state_v7';
+    const STORAGE_KEY = 'taliin_ezen_state_v8';
     const CENTER = [47.8864, 106.9057];
     const MODE_FACTORS = { walk: 1.0, run: 1.15, bike: 0.85 };
 
@@ -771,6 +771,10 @@
       return Math.round((Date.UTC(ny, nm - 1, nd) - Date.UTC(py, pm - 1, pd)) / 86400000);
     }
 
+    function clanDocId(name) {
+      return String(name || 'khukh').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+    }
+
     const defaultState = {
       profile: { name: '', clan: 'Хөх Тэнгэр', email: '', avatar: '' },
       clanMeta: { name: 'Хөх Тэнгэр', code: 'TALI01', emblem: '🐺', motto: 'Тал нутгийн эзэд хамтдаа.' },
@@ -784,6 +788,7 @@
       watchId: null,
       trackCoords: [],
       lastCoords: null,
+      lastGpsTs: null,
       captures: 0,
       streak: 0,
       lastActiveDate: null,
@@ -792,6 +797,8 @@
       todayDistanceKm: 0.0,
       distanceKm: { walk: 0.0, run: 0.0, bike: 0.0 },
       captureFeed: [],
+      showDemoPlayers: false,
+      offlineQueue: [],
       playerPoly: turf.polygon([[
         [106.900, 47.883], [106.907, 47.883], [106.907, 47.888], [106.900, 47.888], [106.900, 47.883]
       ]]),
@@ -809,8 +816,17 @@
 
     let currentAuthUser = null;
     let remotePlayers = [];
+    let remoteClans = [];
+    let remoteFriendRequests = [];
+    let remoteClanMsgs = [];
+    let remoteFeed = [];
+
     let stopAllPlayersSub = null;
     let stopMyProfileSub = null;
+    let stopClansSub = null;
+    let stopFriendReqSub = null;
+    let stopClanChatSub = null;
+    let stopFeedSub = null;
 
     const playerStickerIcon = L.divIcon({
       className: 'te-player-marker',
@@ -829,7 +845,7 @@
 
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('taliin_ezen_state_v6');
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('taliin_ezen_state_v7') || localStorage.getItem('taliin_ezen_state_v6');
         if (!raw) return structuredClone(defaultState);
         const parsed = JSON.parse(raw);
         return {
@@ -841,6 +857,7 @@
           friends: Array.isArray(parsed.friends) ? parsed.friends : [],
           friendRequests: Array.isArray(parsed.friendRequests) ? parsed.friendRequests : [],
           clanMessages: parsed.clanMessages && typeof parsed.clanMessages === 'object' ? parsed.clanMessages : { 'Хөх Тэнгэр': [] },
+          offlineQueue: Array.isArray(parsed.offlineQueue) ? parsed.offlineQueue : [],
           distanceKm: { ...structuredClone(defaultState.distanceKm), ...(parsed.distanceKm || {}) },
           captureFeed: Array.isArray(parsed.captureFeed) ? parsed.captureFeed.slice(0, 20) : []
         };
@@ -868,6 +885,43 @@
     }
 
     function getSync() { return window.FirebaseSync || null; }
+
+    function enqueueOfflineSync(type, payload) {
+      state.offlineQueue = Array.isArray(state.offlineQueue) ? state.offlineQueue : [];
+      state.offlineQueue.push({ type, payload, ts: Date.now() });
+      if (state.offlineQueue.length > 30) state.offlineQueue.shift();
+      saveState();
+    }
+
+    async function flushOfflineQueue() {
+      const sync = getSync();
+      if (!navigator.onLine || !currentAuthUser || !sync) return;
+      if (!Array.isArray(state.offlineQueue) || state.offlineQueue.length === 0) return;
+
+      const pending = [...state.offlineQueue];
+      state.offlineQueue = [];
+      saveState();
+
+      for (const item of pending) {
+        try {
+          if (item.type === 'profile' && sync.savePlayerProfile) {
+            await sync.savePlayerProfile(currentAuthUser.uid, item.payload);
+          } else if (item.type === 'feed' && sync.saveFeedEvent) {
+            await sync.saveFeedEvent(currentAuthUser.uid, item.payload);
+          }
+        } catch {
+          state.offlineQueue.push(item);
+        }
+      }
+      saveState();
+      if (pending.length && state.offlineQueue.length === 0) {
+        showToast('Офлайн үеийн өгөгдөл Firestore руу илгээгдлээ!');
+      }
+    }
+
+    window.addEventListener('online', () => {
+      flushOfflineQueue();
+    });
 
     function compressAvatarFile(file) {
       return new Promise((resolve, reject) => {
@@ -916,31 +970,49 @@
       const sync = getSync();
       if (!currentAuthUser || !sync?.savePlayerProfile) return;
       const prog = computeProgression(state);
+      const payload = {
+        uid: currentAuthUser.uid,
+        email: state.profile.email || currentAuthUser.email || '',
+        displayName: state.profile.name || currentAuthUser.displayName || (currentAuthUser.email || '').split('@')[0] || 'Тоглогч',
+        clan: state.profile.clan || 'Хөх Тэнгэр',
+        clanCode: state.clanMeta?.code || 'TALI01',
+        avatar: (state.profile.avatar && state.profile.avatar.length < 220000) ? state.profile.avatar : '',
+        area: Number(prog.areaKm2.toFixed(2)),
+        walk: Number((state.distanceKm.walk || 0).toFixed(2)),
+        run: Number((state.distanceKm.run || 0).toFixed(2)),
+        bike: Number((state.distanceKm.bike || 0).toFixed(2)),
+        streak: state.streak || 0,
+        lastActiveDate: state.lastActiveDate || null,
+        dailyGoalKm: Number(state.dailyGoalKm) || 2.0,
+        todayDateKey: state.todayDateKey,
+        todayDistanceKm: Number(state.todayDistanceKm || 0),
+        captures: state.captures || 0,
+        score: Number(prog.areaKm2.toFixed(2)),
+        rank: prog.rank,
+        playerPolyJson: state.playerPoly ? JSON.stringify(state.playerPoly) : ''
+      };
+
+      if (!navigator.onLine) {
+        enqueueOfflineSync('profile', payload);
+        return;
+      }
       try {
-        await sync.savePlayerProfile(currentAuthUser.uid, {
-          uid: currentAuthUser.uid,
-          email: state.profile.email || currentAuthUser.email || '',
-          displayName: state.profile.name || currentAuthUser.displayName || (currentAuthUser.email || '').split('@')[0] || 'Тоглогч',
-          clan: state.profile.clan || 'Хөх Тэнгэр',
-          clanCode: state.clanMeta?.code || 'TALI01',
-          avatar: (state.profile.avatar && state.profile.avatar.length < 220000) ? state.profile.avatar : '',
-          area: Number(prog.areaKm2.toFixed(2)),
-          walk: Number((state.distanceKm.walk || 0).toFixed(2)),
-          run: Number((state.distanceKm.run || 0).toFixed(2)),
-          bike: Number((state.distanceKm.bike || 0).toFixed(2)),
-          streak: state.streak || 0,
-          lastActiveDate: state.lastActiveDate || null,
-          dailyGoalKm: Number(state.dailyGoalKm) || 2.0,
-          todayDateKey: state.todayDateKey,
-          todayDistanceKm: Number(state.todayDistanceKm || 0),
-          captures: state.captures || 0,
-          score: Number(prog.areaKm2.toFixed(2)),
-          rank: prog.rank,
-          playerPolyJson: state.playerPoly ? JSON.stringify(state.playerPoly) : ''
-        });
+        await sync.savePlayerProfile(currentAuthUser.uid, payload);
       } catch (err) {
         console.error('Firestore sync error:', err);
+        enqueueOfflineSync('profile', payload);
       }
+    }
+
+    function attachClanChatSub(clanName) {
+      stopClanChatSub?.();
+      stopClanChatSub = null;
+      const sync = getSync();
+      if (!currentAuthUser || !sync?.subscribeClanMessages) return;
+      stopClanChatSub = sync.subscribeClanMessages(clanDocId(clanName), (msgs) => {
+        remoteClanMsgs = Array.isArray(msgs) ? msgs : [];
+        renderClanTab();
+      });
     }
 
     function avatarHtml(name, avatarUrl, lg = false, streak = 0) {
@@ -1212,6 +1284,12 @@
         };
         state.captureFeed = [feedEntry, ...(state.captureFeed || [])].slice(0, 15);
 
+        const sync = getSync();
+        if (currentAuthUser && sync?.saveFeedEvent) {
+          if (!navigator.onLine) enqueueOfflineSync('feed', feedEntry);
+          else sync.saveFeedEvent(currentAuthUser.uid, feedEntry).catch(() => enqueueOfflineSync('feed', feedEntry));
+        }
+
         const streakInfo = checkAndLightStreak();
         state.trackCoords = state.lastCoords ? [state.lastCoords] : [];
         saveState();
@@ -1226,7 +1304,9 @@
 
     function getAllClans() {
       const mapByName = new Map();
-      [...PRESET_CLANS, ...(state.customClans || [])].forEach((c) => mapByName.set(c.name, c));
+      [...PRESET_CLANS, ...(state.customClans || []), ...remoteClans].forEach((c) => {
+        if (c?.name) mapByName.set(c.name, c);
+      });
       if (state.clanMeta?.name) mapByName.set(state.clanMeta.name, state.clanMeta);
       return [...mapByName.values()];
     }
@@ -1260,31 +1340,44 @@
         </div>
       `).join('');
 
-      const reqs = state.friendRequests || [];
-      document.getElementById('friendReqBadge').textContent = `${reqs.length} хүсэлт`;
-      document.getElementById('friendRequestsList').innerHTML = reqs.map((r, idx) => `
+      const pendingRemote = remoteFriendRequests.filter((r) => r.status === 'pending');
+      const allReqs = pendingRemote.length
+        ? pendingRemote.map((r) => ({ id: r.id, name: r.fromName || r.fromUid, query: r.fromUid, remote: true }))
+        : (state.friendRequests || []).map((r, idx) => ({ ...r, idx, remote: false }));
+
+      document.getElementById('friendReqBadge').textContent = `${allReqs.length} хүсэлт`;
+      document.getElementById('friendRequestsList').innerHTML = allReqs.map((r) => `
         <div class="member-row">
           <div><strong>${escapeHtml(r.name || r.query)}</strong><div class="sub-note" style="margin:0;">Найзын хүсэлт</div></div>
           <div style="display:flex;gap:6px;">
-            <button class="sm gold" data-req-accept="${idx}" type="button">✓</button>
-            <button class="sm" data-req-decline="${idx}" type="button">✕</button>
+            <button class="sm gold" data-req-accept="${escapeHtml(r.remote ? r.id : r.idx)}" data-req-remote="${r.remote ? '1' : '0'}" type="button">✓</button>
+            <button class="sm" data-req-decline="${escapeHtml(r.remote ? r.id : r.idx)}" data-req-remote="${r.remote ? '1' : '0'}" type="button">✕</button>
           </div>
         </div>
       `).join('');
 
       document.querySelectorAll('[data-req-accept]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const i = Number(btn.dataset.reqAccept);
-          const req = state.friendRequests[i];
-          if (req && !state.friends.some((f) => f.query === req.query)) state.friends.push(req);
-          state.friendRequests.splice(i, 1);
-          saveState(); renderClanTab();
+        btn.addEventListener('click', async () => {
+          const isRemote = btn.dataset.reqRemote === '1';
+          if (isRemote) {
+            await getSync()?.respondFriendRequest?.(btn.dataset.reqAccept, true);
+          } else {
+            const i = Number(btn.dataset.reqAccept);
+            const req = state.friendRequests[i];
+            if (req && !state.friends.some((f) => f.query === req.query)) state.friends.push(req);
+            state.friendRequests.splice(i, 1);
+            saveState(); renderClanTab();
+          }
         });
       });
       document.querySelectorAll('[data-req-decline]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          state.friendRequests.splice(Number(btn.dataset.reqDecline), 1);
-          saveState(); renderClanTab();
+        btn.addEventListener('click', async () => {
+          if (btn.dataset.reqRemote === '1') {
+            await getSync()?.respondFriendRequest?.(btn.dataset.reqDecline, false);
+          } else {
+            state.friendRequests.splice(Number(btn.dataset.reqDecline), 1);
+            saveState(); renderClanTab();
+          }
         });
       });
 
@@ -1292,7 +1385,14 @@
         ? state.friends.map((f) => `<div class="member-row"><div><strong>${escapeHtml(f.name || f.query)}</strong><div class="sub-note" style="margin:0;">${escapeHtml(f.query)}</div></div><span class="clan-tag">Найз</span></div>`).join('')
         : '<p class="sub-note">Найз нэмэхийн тулд дээрх талбарт имэйл эсвэл UID бичнэ үү.</p>';
 
-      const msgs = state.clanMessages?.[myClanName] || [];
+      const msgs = remoteClanMsgs.length
+        ? remoteClanMsgs.map((m) => ({
+            author: m.author || 'Тоглогч',
+            text: m.text || '',
+            time: m.createdAt?.toDate ? m.createdAt.toDate().toLocaleTimeString('mn-MN', { hour: '2-digit', minute: '2-digit' }) : ''
+          }))
+        : (state.clanMessages?.[myClanName] || []);
+
       document.getElementById('clanChatList').innerHTML = msgs.length
         ? msgs.slice(0, 12).map((m) => `<div class="feed-item"><strong>${escapeHtml(m.author)}:</strong> ${escapeHtml(m.text)}<div class="feed-time">${escapeHtml(m.time)}</div></div>`).join('')
         : '<p class="sub-note">Овгийн чат хоосон байна.</p>';
@@ -1336,9 +1436,13 @@
         .map((b) => `<span class="badge ${b.seasonal ? 'seasonal' : ''} ${b.unlocked ? '' : 'locked'}">${b.unlocked ? '✦ ' : '🔒 '}${b.title}</span>`)
         .join('');
 
-      document.getElementById('feedCountLabel').textContent = String(state.captureFeed.length);
-      document.getElementById('captureFeedList').innerHTML = state.captureFeed.length
-        ? state.captureFeed.map((f) => `<div class="feed-item"><div>${escapeHtml(f.text)}</div><div class="feed-time">${escapeHtml(f.time || '')}</div></div>`).join('')
+      const feedList = remoteFeed.length
+        ? remoteFeed.map((f) => ({ text: f.text, time: f.timeLabel || '' }))
+        : state.captureFeed;
+
+      document.getElementById('feedCountLabel').textContent = String(feedList.length);
+      document.getElementById('captureFeedList').innerHTML = feedList.length
+        ? feedList.map((f) => `<div class="feed-item"><div>${escapeHtml(f.text)}</div><div class="feed-time">${escapeHtml(f.time || '')}</div></div>`).join('')
         : '<p class="sub-note">Одоогоор тэмдэглэгдсэн булаалт алга.</p>';
 
       document.getElementById('streakText').textContent = `${state.streak} өдөр`;
@@ -1386,7 +1490,10 @@
           };
         });
 
-      const demoFiltered = DEMO_PLAYERS.filter((d) => !othersFromFirebase.some((o) => o.id === d.id));
+      const hasRealPlayers = othersFromFirebase.length > 0;
+      const demoFiltered = (!hasRealPlayers || state.showDemoPlayers)
+        ? DEMO_PLAYERS.filter((d) => !othersFromFirebase.some((o) => o.id === d.id))
+        : [];
       return [me, ...othersFromFirebase, ...demoFiltered];
     }
 
@@ -1459,7 +1566,9 @@
           if (!clan) return;
           state.profile.clan = clan.name;
           state.clanMeta = clan;
-          saveState(); renderMapLayers(); renderUI(); await syncCurrentPlayerToFirestore();
+          saveState(); renderMapLayers(); renderUI(); attachClanChatSub(clan.name);
+          if (currentAuthUser && getSync()?.joinClan) getSync().joinClan(clanDocId(clan.name), currentAuthUser.uid).catch(() => {});
+          await syncCurrentPlayerToFirestore();
           document.getElementById('clanModal').classList.remove('open');
           showToast(`${clan.name} овогт нэгдлээ!`);
         });
@@ -1481,11 +1590,13 @@
       const emblem = document.getElementById('newClanEmblemInput').value;
       const motto = document.getElementById('newClanMottoInput').value.trim() || 'Тал нутгийн эзэд хамтдаа.';
       const code = name.replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase().padEnd(4, 'X') + String(Math.floor(10 + Math.random() * 89));
-      const newClan = { id: 'c_' + Date.now(), name, emblem, motto, code };
+      const newClan = { id: clanDocId(name), name, emblem, motto, code, members: currentAuthUser ? [currentAuthUser.uid] : [] };
       state.customClans = [...(state.customClans || []), newClan];
       state.clanMeta = newClan;
       state.profile.clan = name;
-      saveState(); renderMapLayers(); renderUI(); await syncCurrentPlayerToFirestore();
+      saveState(); renderMapLayers(); renderUI(); attachClanChatSub(name);
+      if (currentAuthUser && getSync()?.saveClan) getSync().saveClan(newClan.id, newClan).catch(() => {});
+      await syncCurrentPlayerToFirestore();
       document.getElementById('clanModal').classList.remove('open');
       showToast(`${name} шинэ овог үүслээ (#${code})!`);
     });
@@ -1496,13 +1607,27 @@
       if (!found) return showToast('Ийм кодтой овог олдсонгүй.');
       state.profile.clan = found.name;
       state.clanMeta = found;
-      saveState(); renderMapLayers(); renderUI(); await syncCurrentPlayerToFirestore();
+      saveState(); renderMapLayers(); renderUI(); attachClanChatSub(found.name);
+      if (currentAuthUser && getSync()?.joinClan) getSync().joinClan(clanDocId(found.name), currentAuthUser.uid).catch(() => {});
+      await syncCurrentPlayerToFirestore();
       document.getElementById('clanModal').classList.remove('open');
       showToast(`${found.name} овогт нэгдлээ!`);
     });
-    document.getElementById('sendFriendReqBtn').addEventListener('click', () => {
+    document.getElementById('sendFriendReqBtn').addEventListener('click', async () => {
       const q = document.getElementById('friendQueryInput').value.trim();
       if (!q) return;
+      const sync = getSync();
+      if (currentAuthUser && sync?.sendFriendRequest) {
+        try {
+          await sync.sendFriendRequest(q, { fromName: state.profile.name || currentAuthUser.displayName || currentAuthUser.email });
+          document.getElementById('friendQueryInput').value = '';
+          showToast('Найзын хүсэлт Firestore руу илгээгдлээ.');
+          return;
+        } catch (err) {
+          showToast(err?.message || 'Тоглогч олдсонгүй.');
+          return;
+        }
+      }
       const matched = getAllPlayers().find((p) => p.email?.toLowerCase() === q.toLowerCase() || p.id === q);
       const entry = { query: q, name: matched?.name || q.split('@')[0] };
       if (!state.friends.some((f) => f.query === q) && !state.friendRequests.some((r) => r.query === q)) {
@@ -1512,16 +1637,20 @@
         showToast('Найзын хүсэлт нэмэгдлээ.');
       }
     });
-    document.getElementById('sendClanMsgBtn').addEventListener('click', () => {
+    document.getElementById('sendClanMsgBtn').addEventListener('click', async () => {
       const text = document.getElementById('clanMsgInput').value.trim();
       if (!text) return;
       const clan = state.profile.clan || 'Хөх Тэнгэр';
       const author = state.profile.name || currentAuthUser?.displayName || 'Талын Эзэн';
+      document.getElementById('clanMsgInput').value = '';
+      if (currentAuthUser && getSync()?.sendClanMessage) {
+        getSync().sendClanMessage(clanDocId(clan), { author, text }).catch(() => {});
+        return;
+      }
       state.clanMessages[clan] = [
         { author, text, time: new Date().toLocaleTimeString('mn-MN', { hour: '2-digit', minute: '2-digit' }) },
         ...(state.clanMessages[clan] || [])
       ].slice(0, 20);
-      document.getElementById('clanMsgInput').value = '';
       saveState(); renderClanTab();
     });
 
@@ -1574,7 +1703,7 @@
       const email = document.getElementById('profileEmailInput').value.trim();
       if (!name) return alert('Нэрээ заавал оруулна уу!');
       state.profile = { name, clan, email, avatar: tempAvatarDataUrl };
-      saveState(); renderMapLayers(); renderUI(); await syncCurrentPlayerToFirestore();
+      saveState(); renderMapLayers(); renderUI(); attachClanChatSub(clan); await syncCurrentPlayerToFirestore();
       document.getElementById('authModal').classList.remove('open');
       showToast(`Хадгалагдлаа, ${name} (${clan})!`);
     });
@@ -1592,20 +1721,33 @@
     document.getElementById('toggleTrackBtn').addEventListener('click', () => {
       if (!state.tracking) {
         state.tracking = true;
+        state.lastGpsTs = Date.now();
         state.trackCoords = state.lastCoords ? [state.lastCoords] : [];
         if (navigator.geolocation) {
           state.watchId = navigator.geolocation.watchPosition(async (pos) => {
             const pt = [pos.coords.latitude, pos.coords.longitude];
             const prev = state.trackCoords[state.trackCoords.length - 1];
+            const nowTs = Date.now();
             if (prev) {
               const segKm = turf.distance(turf.point([prev[1], prev[0]]), turf.point([pt[1], pt[0]]), { units: 'kilometers' });
               if (segKm < 0.004) return;
+
+              const dtHours = Math.max(0.0001, (nowTs - (state.lastGpsTs || nowTs - 2000)) / 3600000);
+              const speedKmh = segKm / dtHours;
+              const maxSpeeds = { walk: 12, run: 25, bike: 55 };
+              const maxAllowed = maxSpeeds[state.mode] || 15;
+              if (speedKmh > maxAllowed) {
+                showToast(`Хэт хурдан байна (${Math.round(speedKmh)} км/ц) — цэг алгаслаа.`);
+                return;
+              }
+
               ensureTodayBucket();
               const wasLit = state.lastActiveDate === getLocalDateKey();
               state.distanceKm[state.mode] = Number(((state.distanceKm[state.mode] || 0) + segKm).toFixed(3));
               state.todayDistanceKm = Number(((state.todayDistanceKm || 0) + segKm * (MODE_FACTORS[state.mode] || 1.0)).toFixed(3));
               if (!wasLit && state.todayDistanceKm >= Number(state.dailyGoalKm || 2.0)) showToast(checkAndLightStreak().message);
             }
+            state.lastGpsTs = nowTs;
             state.trackCoords.push(pt);
             setUserLocation(pt[0], pt[1], false);
             const closedPoly = extractClosedLoopPolygon(state.trackCoords);
@@ -1651,13 +1793,24 @@
         currentAuthUser = user;
         stopAllPlayersSub?.(); stopAllPlayersSub = null;
         stopMyProfileSub?.(); stopMyProfileSub = null;
+        stopClansSub?.(); stopClansSub = null;
+        stopFriendReqSub?.(); stopFriendReqSub = null;
+        stopClanChatSub?.(); stopClanChatSub = null;
+        stopFeedSub?.(); stopFeedSub = null;
+
         applyAuthGate(user);
-        if (!user) { remotePlayers = []; setAuthStatus('Аппыг ашиглахын тулд заавал нэвтэрнэ үү.'); renderUI(); return; }
+        if (!user) {
+          remotePlayers = []; remoteClans = []; remoteFriendRequests = []; remoteClanMsgs = []; remoteFeed = [];
+          setAuthStatus('Аппыг ашиглахын тулд заавал нэвтэрнэ үү.');
+          renderUI();
+          return;
+        }
         document.getElementById('authModal').classList.remove('open');
         setAuthStatus(`Firebase: Нэвтэрсэн (${user.email || user.uid})`);
         if (!state.profile.email && user.email) state.profile.email = user.email;
         if (!state.profile.name && user.displayName) state.profile.name = user.displayName;
         saveState();
+
         if (sync.subscribePlayerProfile) {
           stopMyProfileSub = sync.subscribePlayerProfile(user.uid, (docData) => {
             if (docData?.displayName && !state.profile.name) { state.profile.name = docData.displayName; saveState(); }
@@ -1673,6 +1826,26 @@
             renderMapLayers(); renderUI();
           });
         }
+        if (sync.subscribeClans) {
+          stopClansSub = sync.subscribeClans((clans) => {
+            remoteClans = Array.isArray(clans) ? clans : [];
+            renderClanTab();
+          });
+        }
+        if (sync.subscribeFriendRequests) {
+          stopFriendReqSub = sync.subscribeFriendRequests(user.uid, (reqs) => {
+            remoteFriendRequests = Array.isArray(reqs) ? reqs : [];
+            renderClanTab();
+          });
+        }
+        if (sync.subscribeFeed) {
+          stopFeedSub = sync.subscribeFeed((items) => {
+            remoteFeed = Array.isArray(items) ? items : [];
+            renderUI();
+          });
+        }
+        attachClanChatSub(state.profile.clan || 'Хөх Тэнгэр');
+        flushOfflineQueue();
         syncCurrentPlayerToFirestore();
       });
     })();
