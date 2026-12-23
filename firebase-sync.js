@@ -29,7 +29,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyATMlCzVvmD6gXW8knqtOMdOl53f-W7ho0",
+  apiKey: "AIzaSyDXIHfvb7xLjZRCfPzvLf5I7QfjNV6rDGI",
   authDomain: "bat-orgil-21802.firebaseapp.com",
   projectId: "bat-orgil-21802",
   storageBucket: "bat-orgil-21802.firebasestorage.app",
