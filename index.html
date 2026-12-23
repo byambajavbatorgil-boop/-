@@ -77,6 +77,10 @@
       flex-shrink: 0;
     }
     .avatar.lg { width: 72px; height: 72px; font-size: 26px; }
+    .avatar.seasonal {
+      border-color: #fde047;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.75), 0 0 14px rgba(230, 184, 76, 0.65);
+    }
 
     .pill {
       background: rgba(17, 19, 24, 0.85);
@@ -88,6 +92,19 @@
       border-radius: 999px;
       white-space: nowrap;
       backdrop-filter: blur(8px);
+    }
+
+    .clan-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(230, 184, 76, 0.14);
+      border: 1px solid rgba(230, 184, 76, 0.35);
+      color: var(--gold);
     }
 
     .ulzii-divider {
@@ -120,6 +137,28 @@
     }
 
     .sub-note { font-size: 12px; color: var(--muted); margin: 4px 0 0; }
+
+    .showcase-box {
+      display: grid;
+      grid-template-columns: 92px 1fr;
+      gap: 12px;
+      align-items: center;
+      background: var(--surface-2);
+      border: 1px solid rgba(230, 184, 76, 0.2);
+      border-radius: 14px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+
+    .feed-item {
+      background: var(--surface-2);
+      border-left: 3px solid var(--gold);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 6px;
+      font-size: 12px;
+    }
+    .feed-time { font-size: 10px; color: var(--muted); margin-top: 2px; }
 
     #tab-land {
       position: relative;
@@ -254,7 +293,7 @@
     button.sm { padding: 6px 10px; font-size: 12px; border-radius: 9px; }
     button:active { transform: scale(0.98); }
 
-    input[type="text"], input[type="email"], input[type="password"], input[type="number"] {
+    input[type="text"], input[type="email"], input[type="password"], input[type="number"], select {
       width: 100%;
       background: var(--surface-2);
       border: 1px solid var(--border);
@@ -265,7 +304,7 @@
       margin-bottom: 10px;
       outline: none;
     }
-    input:focus { border-color: var(--gold); }
+    input:focus, select:focus { border-color: var(--gold); }
 
     .auth-status {
       font-size: 12px;
@@ -300,6 +339,11 @@
       border: 1px solid rgba(230, 184, 76, 0.35);
       background: var(--gold-soft);
       color: var(--gold);
+    }
+    .badge.seasonal {
+      background: linear-gradient(90deg, rgba(37, 99, 235, 0.28), rgba(230, 184, 76, 0.28));
+      border-color: #fde047;
+      color: #fef08a;
     }
     .badge.locked { opacity: 0.45; background: var(--surface-2); border-color: rgba(255,255,255,0.08); color: var(--muted); }
 
@@ -423,20 +467,33 @@
     <section id="tab-empire" class="tab-panel">
       <div class="card">
         <div class="card-title"><span>Эзэнт гүрний тойм</span><span id="empireRank">Хээрийн отог</span></div>
+
+        <div class="showcase-box">
+          <div id="gerSvgWrap" aria-hidden="true"></div>
+          <div>
+            <div class="card-title" style="margin-bottom:4px;"><span id="gerLabel">1-р шат • 5 ханатай гэр</span></div>
+            <div class="progress-wrap"><div class="progress-bar" id="gerBar" style="width:0%"></div></div>
+            <p class="sub-note" id="gerNext">Дараагийн шат: 0.15 км²</p>
+            <div style="margin-top:6px;"><span class="clan-tag" id="empireClanTag">Овог: Хөх Тэнгэр</span></div>
+          </div>
+        </div>
+
         <div class="stats-grid" style="grid-template-columns: repeat(2, 1fr);">
           <div class="stat"><div class="val" id="empireArea">0.00 км²</div><div class="lbl">Нийт нутаг</div></div>
           <div class="stat"><div class="val" id="rivalCount">1</div><div class="lbl">Идэвхтэй өрсөлдөгч</div></div>
         </div>
-        <div class="ulzii-divider"></div>
-        <div class="card-title"><span>Гэрийн шат ахиулга</span><span id="gerLabel">1-р шат • 5 ханатай гэр</span></div>
-        <div class="progress-wrap"><div class="progress-bar" id="gerBar" style="width:0%"></div></div>
-        <p class="sub-note" id="gerNext">Дараагийн шат: 0.15 км²</p>
+
         <div class="card-title" style="margin-top:14px;"><span>Дээлийн шат ахиулга</span><span id="deelLabel">Тэрлэг</span></div>
         <div class="progress-wrap"><div class="progress-bar" id="deelBar" style="width:0%"></div></div>
         <p class="sub-note" id="deelNext">Дараагийн шат: 2 булаалт</p>
+
         <div class="ulzii-divider"></div>
-        <div class="card-title"><span>Шагналууд (10)</span><span id="badgeCountLabel">0 / 10</span></div>
+        <div class="card-title"><span>Шагналууд &amp; Улирал</span><span id="badgeCountLabel">0 / 11</span></div>
         <div class="badge-row" id="badgeList"></div>
+
+        <div class="ulzii-divider"></div>
+        <div class="card-title"><span>Булаалтын түүх</span><span id="feedCountLabel">0</span></div>
+        <div id="captureFeedList"><p class="sub-note">Одоогоор тэмдэглэгдсэн булаалт алга.</p></div>
       </div>
     </section>
 
@@ -448,13 +505,13 @@
           Зөвхөн өөрийн зорилго биелсэн өдөр л гал асна.
         </p>
         <div class="mode-row">
-          <button class="mode-btn active" data-mode="walk" type="button">🚶 Алхалт</button>
-          <button class="mode-btn" data-mode="run" type="button">🏃 Гүйлт</button>
-          <button class="mode-btn" data-mode="bike" type="button">🚴 Дугуй</button>
+          <button class="mode-btn active" data-mode="walk" type="button">🚶 Алхалт (1.0×)</button>
+          <button class="mode-btn" data-mode="run" type="button">🏃 Гүйлт (1.15×)</button>
+          <button class="mode-btn" data-mode="bike" type="button">🚴 Дугуй (0.85×)</button>
         </div>
 
         <div style="margin-top:14px;">
-          <div class="card-title"><span>Өдрийн зорилго</span><span id="goalText">0.0 / 2.0 км</span></div>
+          <div class="card-title"><span>Өдрийн зорилго (оноо/км)</span><span id="goalText">0.0 / 2.0 км</span></div>
           <div class="progress-wrap"><div class="progress-bar" id="goalBar" style="width:0%"></div></div>
         </div>
 
@@ -511,7 +568,7 @@
       <div class="profile-head">
         <div id="authAvatarPreview"></div>
         <div style="flex:1;">
-          <p class="sub-note" style="margin-bottom:8px;">Галерейгаас профайл зургаа сонгож болно.</p>
+          <p class="sub-note" style="margin-bottom:8px;">Зураг 256×256 JPEG болж шахагдан хадгалагдана.</p>
           <input type="file" id="avatarInput" accept="image/*" style="display:none;" />
           <button class="sm" id="pickAvatarBtn" type="button">📷 Зураг сонгох</button>
         </div>
@@ -519,6 +576,14 @@
 
       <label class="sub-note">Нэр</label>
       <input type="text" id="profileNameInput" placeholder="Жишээ: Бат-Оргил" maxlength="24" />
+
+      <label class="sub-note">Овог / Баг</label>
+      <select id="profileClanInput">
+        <option value="Хөх Тэнгэр">Хөх Тэнгэр</option>
+        <option value="Алтан Оч">Алтан Оч</option>
+        <option value="Хангайн Бүргэд">Хангайн Бүргэд</option>
+        <option value="Говийн Чоно">Говийн Чоно</option>
+      </select>
 
       <label class="sub-note">И-мэйл</label>
       <input type="email" id="profileEmailInput" placeholder="example@mail.com" autocomplete="email" />
@@ -555,6 +620,7 @@
         <div id="vpAvatarWrap"></div>
         <div>
           <h3 id="vpName" style="margin:0;color:var(--gold);">—</h3>
+          <div style="margin-top:4px;"><span class="clan-tag" id="vpClan">Овог: —</span></div>
           <p class="sub-note" id="vpEmail">—</p>
         </div>
       </div>
@@ -586,13 +652,14 @@
   <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7/turf.min.js" crossorigin="anonymous"></script>
   <script type="module" src="./firebase-sync.js"></script>
   <script type="module">
-    const STORAGE_KEY = 'taliin_ezen_state_v5';
+    const STORAGE_KEY = 'taliin_ezen_state_v6';
     const CENTER = [47.8864, 106.9057];
+    const MODE_FACTORS = { walk: 1.0, run: 1.15, bike: 0.85 };
 
     const DEMO_PLAYERS = [
-      { id: 'khukh', name: 'Хөх Тэнгэр', email: 'khukh@taliinezen.mn', avatar: '', area: 0.38, walk: 5.2, run: 2.1, bike: 9.4, streak: 12, captures: 5, rank: 'Тал нутгийн хан' },
-      { id: 'altan', name: 'Алтан Оч', email: 'altan@taliinezen.mn', avatar: '', area: 0.16, walk: 2.4, run: 1.6, bike: 4.8, streak: 4, captures: 2, rank: 'Аймаг захирагч' },
-      { id: 'saruul', name: 'Саруул Тал', email: 'saruul@taliinezen.mn', avatar: '', area: 0.72, walk: 8.6, run: 4.5, bike: 14.2, streak: 21, captures: 9, rank: 'Тал нутгийн Эзэн Хаан' }
+      { id: 'khukh', name: 'Хөх Тэнгэр', clan: 'Хөх Тэнгэр', email: 'khukh@taliinezen.mn', avatar: '', area: 0.38, walk: 5.2, run: 2.1, bike: 9.4, streak: 12, captures: 5, rank: 'Тал нутгийн хан' },
+      { id: 'altan', name: 'Алтан Оч', clan: 'Алтан Оч', email: 'altan@taliinezen.mn', avatar: '', area: 0.16, walk: 2.4, run: 1.6, bike: 4.8, streak: 4, captures: 2, rank: 'Аймаг захирагч' },
+      { id: 'saruul', name: 'Саруул Тал', clan: 'Хангайн Бүргэд', email: 'saruul@taliinezen.mn', avatar: '', area: 0.72, walk: 8.6, run: 4.5, bike: 14.2, streak: 21, captures: 9, rank: 'Тал нутгийн Эзэн Хаан' }
     ];
 
     function getLocalDateKey(date = new Date()) {
@@ -610,7 +677,7 @@
     }
 
     const defaultState = {
-      profile: { name: '', email: '', avatar: '' },
+      profile: { name: '', clan: 'Хөх Тэнгэр', email: '', avatar: '' },
       mode: 'walk',
       darkMap: true,
       tracking: false,
@@ -624,6 +691,7 @@
       todayDateKey: getLocalDateKey(),
       todayDistanceKm: 0.0,
       distanceKm: { walk: 0.0, run: 0.0, bike: 0.0 },
+      captureFeed: [],
       playerPoly: turf.polygon([[
         [106.900, 47.883], [106.907, 47.883], [106.907, 47.888], [106.900, 47.888], [106.900, 47.883]
       ]]),
@@ -662,16 +730,16 @@
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY)
-          || localStorage.getItem('taliin_ezen_state_v4')
-          || localStorage.getItem('taliin_ezen_state_v3')
-          || localStorage.getItem('taliin_ezen_state_v2');
+          || localStorage.getItem('taliin_ezen_state_v5')
+          || localStorage.getItem('taliin_ezen_state_v4');
         if (!raw) return structuredClone(defaultState);
         const parsed = JSON.parse(raw);
         return {
           ...structuredClone(defaultState),
           ...parsed,
           profile: { ...structuredClone(defaultState.profile), ...(parsed.profile || {}) },
-          distanceKm: { ...structuredClone(defaultState.distanceKm), ...(parsed.distanceKm || {}) }
+          distanceKm: { ...structuredClone(defaultState.distanceKm), ...(parsed.distanceKm || {}) },
+          captureFeed: Array.isArray(parsed.captureFeed) ? parsed.captureFeed.slice(0, 20) : []
         };
       } catch {
         return structuredClone(defaultState);
@@ -700,6 +768,31 @@
 
     function getSync() {
       return window.FirebaseSync || null;
+    }
+
+    function compressAvatarFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            const size = 256;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const scale = Math.max(size / img.width, size / img.height);
+            const w = img.width * scale;
+            const h = img.height * scale;
+            ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+            resolve(canvas.toDataURL('image/jpeg', 0.72));
+          };
+          img.src = String(reader.result || '');
+        };
+        reader.readAsDataURL(file);
+      });
     }
 
     function applyAuthGate(user) {
@@ -733,7 +826,8 @@
           uid: currentAuthUser.uid,
           email: state.profile.email || currentAuthUser.email || '',
           displayName: state.profile.name || currentAuthUser.displayName || (currentAuthUser.email || '').split('@')[0] || 'Тоглогч',
-          avatar: (state.profile.avatar && state.profile.avatar.length < 300000) ? state.profile.avatar : '',
+          clan: state.profile.clan || 'Хөх Тэнгэр',
+          avatar: (state.profile.avatar && state.profile.avatar.length < 220000) ? state.profile.avatar : '',
           area: Number(prog.areaKm2.toFixed(2)),
           walk: Number((state.distanceKm.walk || 0).toFixed(2)),
           run: Number((state.distanceKm.run || 0).toFixed(2)),
@@ -753,8 +847,8 @@
       }
     }
 
-    function avatarHtml(name, avatarUrl, lg = false) {
-      const cls = lg ? 'avatar lg' : 'avatar';
+    function avatarHtml(name, avatarUrl, lg = false, streak = 0) {
+      const cls = `${lg ? 'avatar lg' : 'avatar'}${streak >= 7 ? ' seasonal' : ''}`;
       if (avatarUrl) return `<img class="${cls}" src="${avatarUrl}" alt="${escapeHtml(name)}" />`;
       const letter = (name || 'Т').trim().charAt(0).toUpperCase();
       return `<div class="${cls}">${escapeHtml(letter)}</div>`;
@@ -806,6 +900,7 @@
       const gap = diffDaysKey(state.lastActiveDate, today);
       state.streak = gap === 1 ? (state.streak || 0) + 1 : 1;
       state.lastActiveDate = today;
+      if (navigator.vibrate) navigator.vibrate([80, 40, 120]);
       return { lit: true, message: `Зорилго биеллээ! Тулганы гал ${state.streak} өдөр боллоо.` };
     }
 
@@ -820,8 +915,24 @@
         { title: '30 хоногийн мөнх гал', unlocked: streak >= 30 },
         { title: 'Их өргөө', unlocked: areaKm2 >= 0.35 },
         { title: 'Эзэнт гүрэн', unlocked: areaKm2 >= 0.70 },
-        { title: 'Холын замчин', unlocked: totalDist >= 25 }
+        { title: 'Холын замчин', unlocked: totalDist >= 25 },
+        { title: 'Улирлын аварга', unlocked: streak >= 7 && areaKm2 >= 0.15, seasonal: true }
       ];
+    }
+
+    function gerSvg(tierIndex) {
+      const roofColor = tierIndex >= 3 ? '#e6b84c' : tierIndex === 2 ? '#2563eb' : '#9ca3af';
+      const trimColor = tierIndex >= 1 ? '#e6b84c' : '#d1d5db';
+      const pillars = tierIndex >= 2 ? '<rect x="38" y="45" width="16" height="21" rx="2" fill="#171b24" stroke="#e6b84c" stroke-width="1.5"/>' : '<rect x="41" y="50" width="10" height="16" rx="1" fill="#171b24"/>';
+      return `
+        <svg viewBox="0 0 92 74" width="92" height="74">
+          <rect x="4" y="4" width="84" height="66" rx="12" fill="#111318" stroke="rgba(230,184,76,0.35)"/>
+          <polygon points="46,16 14,44 78,44" fill="${roofColor}" opacity="0.9"/>
+          <rect x="18" y="44" width="56" height="22" fill="#1f2533" stroke="${trimColor}" stroke-width="1.5"/>
+          ${pillars}
+          <line x1="46" y1="10" x2="46" y2="16" stroke="#fde047" stroke-width="2"/>
+        </svg>
+      `;
     }
 
     function computeProgression(st) {
@@ -835,8 +946,8 @@
         { min: 0.35, next: 0.70, label: '3-р шат • 8 ханатай өргөө' },
         { min: 0.70, next: null, label: '4-р шат • Хааны их ордон' }
       ];
-      const gerIdx = gerTiers.findIndex((t, i) => areaKm2 >= t.min && (i === gerTiers.length - 1 || areaKm2 < gerTiers[i + 1].min));
-      const ger = gerTiers[Math.max(0, gerIdx)];
+      const gerIdx = Math.max(0, gerTiers.findIndex((t, i) => areaKm2 >= t.min && (i === gerTiers.length - 1 || areaKm2 < gerTiers[i + 1].min)));
+      const ger = gerTiers[gerIdx];
       const gerPct = ger.next ? Math.min(100, Math.max(8, Math.round(((areaKm2 - ger.min) / (ger.next - ger.min)) * 100))) : 100;
 
       const deelTiers = [
@@ -845,13 +956,13 @@
         { min: 5, next: 9, label: 'Торгон дээл' },
         { min: 9, next: null, label: 'Хан хөвгүүний алтан дээл' }
       ];
-      const deelIdx = deelTiers.findIndex((t, i) => captures >= t.min && (i === deelTiers.length - 1 || captures < deelTiers[i + 1].min));
-      const deel = deelTiers[Math.max(0, deelIdx)];
+      const deelIdx = Math.max(0, deelTiers.findIndex((t, i) => captures >= t.min && (i === deelTiers.length - 1 || captures < deelTiers[i + 1].min)));
+      const deel = deelTiers[deelIdx];
       const deelPct = deel.next ? Math.min(100, Math.max(10, Math.round(((captures - deel.min) / (deel.next - deel.min)) * 100))) : 100;
 
       const rank = areaKm2 >= 0.70 ? 'Тал нутгийн Эзэн Хаан' : areaKm2 >= 0.35 ? 'Тал нутгийн хан' : areaKm2 >= 0.15 ? 'Аймаг захирагч' : 'Хээрийн отог';
       return {
-        areaKm2, totalDist, rank,
+        areaKm2, totalDist, rank, gerIdx,
         gerLabel: ger.label, gerPct, gerNextText: ger.next ? `Дараагийн шат: ${ger.next.toFixed(2)} км²` : 'Дээд шатанд хүрсэн',
         deelLabel: deel.label, deelPct, deelNextText: deel.next ? `Дараагийн шат: ${deel.next} булаалт` : 'Дээд шатанд хүрсэн',
         badges: getBadges(captures, st.streak || 0, areaKm2, totalDist)
@@ -899,21 +1010,19 @@
           properties: {
             uid: pid,
             name: p.displayName || p.name || (p.email ? p.email.split('@')[0] : 'Тоглогч'),
+            clan: p.clan || 'Овоггүй',
             rank: p.rank || 'Хээрийн отог',
             area: Number(p.area ?? p.score ?? 0)
           },
           geometry: geom
         };
 
-        // Чиний эзэлсэн хэсэгтэй давхцахгүйгээр харагдахуйц хасах
         if (myPoly) {
           try {
             const diffed = turf.difference(turf.featureCollection([feature, myPoly]));
             if (!diffed) return;
             feature = { ...diffed, properties: feature.properties };
-          } catch {
-            // Геометрийн зөрүү гарвал анхны хэлбэрээр нь үлдээнэ
-          }
+          } catch {}
         }
 
         othersLayer.addData(feature);
@@ -933,7 +1042,7 @@
         onEachFeature: (feature, layer) => {
           const p = feature.properties || {};
           layer.bindPopup(
-            `<strong>${escapeHtml(p.name || 'Тоглогч')}</strong><br/>` +
+            `<strong>${escapeHtml(p.name || 'Тоглогч')}</strong> (${escapeHtml(p.clan || '')})<br/>` +
             `${escapeHtml(p.rank || 'Хээрийн отог')} • ${Number(p.area || 0).toFixed(2)} км²`
           );
         }
@@ -956,23 +1065,18 @@
       document.getElementById('mapFrame').className = 'map-frame ' + (state.darkMap ? 'map-dark' : 'map-light');
     }
 
-    // Явсан зам өөртэйгөө нийлэх эсвэл өмнөх нутагтай холбогдоход дүрс үүсгэх
     function extractClosedLoopPolygon(latLngs) {
       if (!Array.isArray(latLngs) || latLngs.length < 4) return null;
 
-      // 1) Эхлэл цэг рүү буцаж нийлсэн эсэх (< 35м)
       const startPt = turf.point([latLngs[0][1], latLngs[0][0]]);
       const endPt = turf.point([latLngs[latLngs.length - 1][1], latLngs[latLngs.length - 1][0]]);
-      const startEndKm = turf.distance(startPt, endPt, { units: 'kilometers' });
-
-      if (startEndKm <= 0.035 && latLngs.length >= 4) {
+      if (turf.distance(startPt, endPt, { units: 'kilometers' }) <= 0.035) {
         const ring = latLngs.map(([lat, lng]) => [lng, lat]);
         ring.push(ring[0]);
         const poly = turf.polygon([ring]);
         if (turf.area(poly) > 150) return poly;
       }
 
-      // 2) Зам өөрөө огтлолцсон гогцоо байгаа эсэх
       const lineCoords = latLngs.map(([lat, lng]) => [lng, lat]);
       const line = turf.lineString(lineCoords);
       const intersects = turf.lineIntersect(line, line);
@@ -992,13 +1096,9 @@
         }
       }
 
-      // 3) Өмнөх эзэмшлийн нутагтай холбогдсон буфер дүрс
-      if (state.playerPoly) {
-        const touchesOwn = turf.booleanIntersects(line, state.playerPoly);
-        if (touchesOwn && turf.length(line, { units: 'kilometers' }) >= 0.06) {
-          const buffered = turf.buffer(line, 0.035, { units: 'kilometers' });
-          if (buffered && turf.area(buffered) > 200) return buffered;
-        }
+      if (state.playerPoly && turf.booleanIntersects(line, state.playerPoly) && turf.length(line, { units: 'kilometers' }) >= 0.06) {
+        const buffered = turf.buffer(line, 0.035, { units: 'kilometers' });
+        if (buffered && turf.area(buffered) > 200) return buffered;
       }
 
       return null;
@@ -1010,14 +1110,14 @@
       try {
         ensureTodayBucket();
         const myUid = currentAuthUser?.uid || '';
+        const myName = state.profile.name || currentAuthUser?.displayName || 'Талын Эзэн';
         const capturedFrom = remotePlayers
           .filter((p) => (p.uid || p.id) && (p.uid || p.id) !== myUid && p.playerPolyJson)
           .map((p) => {
             const geom = parsePlayerGeometry(p.playerPolyJson);
             if (!geom) return null;
             try {
-              const otherFeat = { type: 'Feature', properties: {}, geometry: geom };
-              return turf.booleanIntersects(poly, otherFeat)
+              return turf.booleanIntersects(poly, { type: 'Feature', properties: {}, geometry: geom })
                 ? (p.displayName || p.name || 'Тоглогч')
                 : null;
             } catch {
@@ -1026,18 +1126,24 @@
           })
           .filter(Boolean);
 
-        const stealNote = capturedFrom.length
-          ? ` (${capturedFrom.slice(0, 2).join(', ')}-ийн бүсээс булаалаа)`
-          : '';
-
+        const stealNote = capturedFrom.length ? ` (${capturedFrom.slice(0, 2).join(', ')}-ийн бүсээс булаалаа)` : '';
         if (state.rivalPoly) state.rivalPoly = safeDiff(state.rivalPoly, poly);
         state.playerPoly = safeUnion(state.playerPoly, poly);
         state.captures = (state.captures || 0) + 1;
 
         const perimeterKm = turf.length(turf.polygonToLine(poly), { units: 'kilometers' });
         const activeMode = state.mode || 'walk';
+        const factor = MODE_FACTORS[activeMode] || 1.0;
+        const effectiveKm = perimeterKm * factor;
+
         state.distanceKm[activeMode] = Number(((state.distanceKm[activeMode] || 0) + perimeterKm).toFixed(2));
-        state.todayDistanceKm = Number(((state.todayDistanceKm || 0) + perimeterKm).toFixed(2));
+        state.todayDistanceKm = Number(((state.todayDistanceKm || 0) + effectiveKm).toFixed(2));
+
+        const feedMsg = capturedFrom.length
+          ? `${myName} нь ${capturedFrom.slice(0, 2).join(', ')}-ийн бүсээс булаалаа (+${perimeterKm.toFixed(2)} км)`
+          : `${myName} шинэ нутаг эзэллээ (+${perimeterKm.toFixed(2)} км)`;
+        const feedEntry = { text: feedMsg, time: new Date().toLocaleTimeString('mn-MN', { hour: '2-digit', minute: '2-digit' }) };
+        state.captureFeed = [feedEntry, ...(state.captureFeed || [])].slice(0, 15);
 
         const streakInfo = checkAndLightStreak();
         state.trackCoords = state.lastCoords ? [state.lastCoords] : [];
@@ -1045,7 +1151,10 @@
         renderMapLayers();
         renderUI();
         await syncCurrentPlayerToFirestore();
-        showToast(`${labelText}${stealNote} +${perimeterKm.toFixed(2)} км • ${streakInfo.message}`);
+        if (getSync()?.saveFeedEvent && currentAuthUser) {
+          getSync().saveFeedEvent(currentAuthUser.uid, feedEntry).catch(() => {});
+        }
+        showToast(`${labelText}${stealNote} • ${streakInfo.message}`);
       } finally {
         isCommittingLoop = false;
       }
@@ -1058,13 +1167,14 @@
       const modeNames = { walk: 'Алхалт', run: 'Гүйлт', bike: 'Дугуй' };
       const prog = computeProgression(state);
       const displayName = state.profile.name || 'Талын Эзэн';
+      const clanName = state.profile.clan || 'Хөх Тэнгэр';
       const goalKm = Number(state.dailyGoalKm) || 2.0;
       const todayKm = Number(state.todayDistanceKm) || 0;
       const isLitToday = state.lastActiveDate === getLocalDateKey();
 
-      document.getElementById('headerAvatarWrap').innerHTML = avatarHtml(displayName, state.profile.avatar, false);
+      document.getElementById('headerAvatarWrap').innerHTML = avatarHtml(displayName, state.profile.avatar, false, state.streak);
       document.getElementById('headerName').textContent = displayName;
-      document.getElementById('statusSub').textContent = `${state.tracking ? 'Бичиж байна' : 'Бэлэн'} • ${modeNames[state.mode]}`;
+      document.getElementById('statusSub').textContent = `${state.tracking ? 'Бичиж байна' : 'Бэлэн'} • ${modeNames[state.mode]} • ${clanName}`;
       document.getElementById('streakPill').textContent = `${isLitToday ? '🔥' : '🕯️'} ${state.streak}`;
 
       document.getElementById('areaStat').textContent = `${prog.areaKm2.toFixed(2)} км²`;
@@ -1072,6 +1182,8 @@
       document.getElementById('todayGoalHud').textContent = `${todayKm.toFixed(1)} / ${goalKm.toFixed(1)}`;
       document.getElementById('toggleTrackBtn').textContent = state.tracking ? 'Дуусгах' : 'Эхлэх';
 
+      document.getElementById('gerSvgWrap').innerHTML = gerSvg(prog.gerIdx);
+      document.getElementById('empireClanTag').textContent = `Овог: ${clanName}`;
       document.getElementById('empireArea').textContent = `${prog.areaKm2.toFixed(2)} км²`;
       document.getElementById('rivalCount').textContent = String(Math.max(0, getAllPlayers().length - 1));
       document.getElementById('empireRank').textContent = prog.rank;
@@ -1085,8 +1197,13 @@
       const unlockedCount = prog.badges.filter((b) => b.unlocked).length;
       document.getElementById('badgeCountLabel').textContent = `${unlockedCount} / ${prog.badges.length}`;
       document.getElementById('badgeList').innerHTML = prog.badges
-        .map((b) => `<span class="badge ${b.unlocked ? '' : 'locked'}">${b.unlocked ? '✦ ' : '🔒 '}${b.title}</span>`)
+        .map((b) => `<span class="badge ${b.seasonal ? 'seasonal' : ''} ${b.unlocked ? '' : 'locked'}">${b.unlocked ? '✦ ' : '🔒 '}${b.title}</span>`)
         .join('');
+
+      document.getElementById('feedCountLabel').textContent = String(state.captureFeed.length);
+      document.getElementById('captureFeedList').innerHTML = state.captureFeed.length
+        ? state.captureFeed.map((f) => `<div class="feed-item"><div>${escapeHtml(f.text)}</div><div class="feed-time">${escapeHtml(f.time || '')}</div></div>`).join('')
+        : '<p class="sub-note">Одоогоор тэмдэглэгдсэн булаалт алга.</p>';
 
       document.getElementById('streakText').textContent = `${state.streak} өдөр`;
       document.getElementById('streakRuleNote').textContent = isLitToday
@@ -1109,6 +1226,7 @@
         id: myUid,
         me: true,
         name: state.profile.name || currentAuthUser?.displayName || 'Чи (Талын Эзэн)',
+        clan: state.profile.clan || 'Хөх Тэнгэр',
         email: state.profile.email || currentAuthUser?.email || 'Нэвтэрч синхрончлохын тулд дарна уу',
         avatar: state.profile.avatar || '',
         area: Number(prog.areaKm2.toFixed(2)),
@@ -1131,6 +1249,7 @@
             id: p.uid || p.id,
             me: false,
             name: p.displayName || p.name || (p.email ? p.email.split('@')[0] : 'Тоглогч'),
+            clan: p.clan || 'Овоггүй',
             email: p.email || '',
             avatar: p.avatar || '',
             area: Number(p.area ?? p.score ?? 0),
@@ -1162,9 +1281,9 @@
           <div class="lb-row ${r.me ? 'me' : ''}" data-player-id="${escapeHtml(r.id)}">
             <div class="lb-user">
               <strong>#${i + 1}</strong>
-              ${avatarHtml(r.name, r.avatar, false)}
+              ${avatarHtml(r.name, r.avatar, false, r.streak)}
               <div>
-                <div>${escapeHtml(r.name)} ${r.me ? '(Чи)' : ''}</div>
+                <div>${escapeHtml(r.name)} ${r.me ? '(Чи)' : ''} <span class="clan-tag">${escapeHtml(r.clan)}</span></div>
                 <div class="sub-note" style="margin:0;">${escapeHtml(r.rank)}</div>
               </div>
             </div>
@@ -1183,8 +1302,9 @@
 
     function openPlayerModal(player) {
       document.getElementById('vpRankTitle').textContent = player.rank;
-      document.getElementById('vpAvatarWrap').innerHTML = avatarHtml(player.name, player.avatar, true);
+      document.getElementById('vpAvatarWrap').innerHTML = avatarHtml(player.name, player.avatar, true, player.streak);
       document.getElementById('vpName').textContent = player.name;
+      document.getElementById('vpClan').textContent = `Овог: ${player.clan || 'Овоггүй'}`;
       document.getElementById('vpEmail').textContent = player.email || 'И-мэйл оруулаагүй';
       document.getElementById('vpArea').textContent = `${Number(player.area).toFixed(2)} км²`;
       document.getElementById('vpStreak').textContent = `${player.streak} хоног`;
@@ -1194,7 +1314,7 @@
 
       const badges = getBadges(player.captures, player.streak, player.area, player.totalDist || 0);
       document.getElementById('vpBadges').innerHTML = badges
-        .map((b) => `<span class="badge ${b.unlocked ? '' : 'locked'}">${b.unlocked ? '✦ ' : '🔒 '}${b.title}</span>`)
+        .map((b) => `<span class="badge ${b.seasonal ? 'seasonal' : ''} ${b.unlocked ? '' : 'locked'}">${b.unlocked ? '✦ ' : '🔒 '}${b.title}</span>`)
         .join('');
 
       document.getElementById('viewProfileModal').classList.add('open');
@@ -1202,8 +1322,9 @@
 
     function openAuthModal() {
       tempAvatarDataUrl = state.profile.avatar || '';
-      document.getElementById('authAvatarPreview').innerHTML = avatarHtml(state.profile.name || 'Т', tempAvatarDataUrl, true);
+      document.getElementById('authAvatarPreview').innerHTML = avatarHtml(state.profile.name || 'Т', tempAvatarDataUrl, true, state.streak);
       document.getElementById('profileNameInput').value = state.profile.name || '';
+      document.getElementById('profileClanInput').value = state.profile.clan || 'Хөх Тэнгэр';
       document.getElementById('profileEmailInput').value = state.profile.email || currentAuthUser?.email || '';
       document.getElementById('profilePasswordInput').value = '';
       document.getElementById('newPasswordInput').value = '';
@@ -1212,36 +1333,30 @@
       document.getElementById('authModal').classList.add('open');
     }
 
-    // UI events
     document.getElementById('openMyProfileBtn').addEventListener('click', openAuthModal);
     document.getElementById('editProfileFromBoardBtn').addEventListener('click', openAuthModal);
 
     document.getElementById('closeAuthBtn').addEventListener('click', () => {
-      if (!currentAuthUser) {
-        setAuthStatus('Аппыг ашиглахын тулд заавал нэвтэрч эсвэл бүртгүүлнэ үү.');
-        return;
-      }
+      if (!currentAuthUser) return setAuthStatus('Аппыг ашиглахын тулд заавал нэвтэрнэ үү.');
       document.getElementById('authModal').classList.remove('open');
     });
 
     document.getElementById('authModal').addEventListener('click', (e) => {
-      if (e.target.id === 'authModal' && currentAuthUser) {
-        document.getElementById('authModal').classList.remove('open');
-      }
+      if (e.target.id === 'authModal' && currentAuthUser) document.getElementById('authModal').classList.remove('open');
     });
 
     document.getElementById('closeVpBtn').addEventListener('click', () => document.getElementById('viewProfileModal').classList.remove('open'));
 
     document.getElementById('pickAvatarBtn').addEventListener('click', () => document.getElementById('avatarInput').click());
-    document.getElementById('avatarInput').addEventListener('change', (e) => {
+    document.getElementById('avatarInput').addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        tempAvatarDataUrl = String(reader.result || '');
-        document.getElementById('authAvatarPreview').innerHTML = avatarHtml(document.getElementById('profileNameInput').value || 'Т', tempAvatarDataUrl, true);
-      };
-      reader.readAsDataURL(file);
+      try {
+        tempAvatarDataUrl = await compressAvatarFile(file);
+        document.getElementById('authAvatarPreview').innerHTML = avatarHtml(document.getElementById('profileNameInput').value || 'Т', tempAvatarDataUrl, true, state.streak);
+      } catch {
+        setAuthStatus('Зураг боловсруулахад алдаа гарлаа.');
+      }
     });
 
     document.getElementById('firebaseLoginBtn').addEventListener('click', async () => {
@@ -1261,12 +1376,13 @@
     document.getElementById('firebaseRegisterBtn').addEventListener('click', async () => {
       const sync = getSync();
       const name = document.getElementById('profileNameInput').value.trim();
+      const clan = document.getElementById('profileClanInput').value;
       const email = document.getElementById('profileEmailInput').value.trim();
       const pass = document.getElementById('profilePasswordInput').value;
       if (!sync?.registerWithEmail) return setAuthStatus('FirebaseSync олдсонгүй.');
       try {
         setAuthStatus('Бүртгэж байна...');
-        await sync.registerWithEmail(email, pass, { displayName: name || undefined, score: 0 });
+        await sync.registerWithEmail(email, pass, { displayName: name || undefined, clan, score: 0 });
         document.getElementById('authModal').classList.remove('open');
       } catch (err) {
         setAuthStatus('Алдаа: ' + (err?.code || err?.message || err));
@@ -1308,11 +1424,9 @@
         document.getElementById('newPasswordInput').value = '';
         setAuthStatus('Нууц үг амжилттай шинэчлэгдлээ!');
       } catch (err) {
-        if (err?.code === 'auth/requires-recent-login') {
-          setAuthStatus('Аюулгүй байдлын үүднээс гараад дахин нэвтэрсний дараа нууц үгээ солино уу.');
-        } else {
-          setAuthStatus('Алдаа: ' + (err?.code || err?.message || err));
-        }
+        setAuthStatus(err?.code === 'auth/requires-recent-login'
+          ? 'Гараад дахин нэвтэрсний дараа нууц үгээ солино уу.'
+          : 'Алдаа: ' + (err?.code || err?.message || err));
       }
     });
 
@@ -1329,14 +1443,15 @@
     document.getElementById('saveProfileBtn').addEventListener('click', async () => {
       if (!currentAuthUser) return setAuthStatus('Эхлээд нэвтэрнэ үү.');
       const name = document.getElementById('profileNameInput').value.trim();
+      const clan = document.getElementById('profileClanInput').value;
       const email = document.getElementById('profileEmailInput').value.trim();
       if (!name) return alert('Нэрээ заавал оруулна уу!');
-      state.profile = { name, email, avatar: tempAvatarDataUrl };
+      state.profile = { name, clan, email, avatar: tempAvatarDataUrl };
       saveState();
       renderUI();
       await syncCurrentPlayerToFirestore();
       document.getElementById('authModal').classList.remove('open');
-      showToast(`Хадгалагдлаа, ${name}!`);
+      showToast(`Хадгалагдлаа, ${name} (${clan})!`);
     });
 
     document.querySelectorAll('.nav-btn').forEach((btn) => {
@@ -1362,8 +1477,14 @@
                 const segKm = turf.distance(turf.point([prev[1], prev[0]]), turf.point([pt[1], pt[0]]), { units: 'kilometers' });
                 if (segKm < 0.004) return;
                 ensureTodayBucket();
+                const factor = MODE_FACTORS[state.mode] || 1.0;
+                const wasLit = state.lastActiveDate === getLocalDateKey();
                 state.distanceKm[state.mode] = Number(((state.distanceKm[state.mode] || 0) + segKm).toFixed(3));
-                state.todayDistanceKm = Number(((state.todayDistanceKm || 0) + segKm).toFixed(3));
+                state.todayDistanceKm = Number(((state.todayDistanceKm || 0) + segKm * factor).toFixed(3));
+                if (!wasLit && state.todayDistanceKm >= Number(state.dailyGoalKm || 2.0)) {
+                  const res = checkAndLightStreak();
+                  showToast(res.message);
+                }
               }
               state.trackCoords.push(pt);
               setUserLocation(pt[0], pt[1], false);
@@ -1478,7 +1599,6 @@
     initMap();
     renderUI();
 
-    // Firebase Auth + Firestore холболт
     (async () => {
       const sync = await new Promise((resolve) => {
         if (window.FirebaseSync) return resolve(window.FirebaseSync);
@@ -1521,6 +1641,7 @@
               state.profile.name = docData.displayName;
               saveState();
             }
+            if (docData?.clan) state.profile.clan = docData.clan;
             if (docData?.dailyGoalKm && Number(docData.dailyGoalKm) > 0) {
               state.dailyGoalKm = Number(docData.dailyGoalKm);
               document.getElementById('customGoalInput').value = String(state.dailyGoalKm);
