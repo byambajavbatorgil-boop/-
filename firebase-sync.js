@@ -1,154 +1,257 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getAuth,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
-  signInWithPopup,
   GoogleAuthProvider,
+  signInWithPopup,
   signOut,
   sendPasswordResetEmail,
-  updatePassword
-} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+  updatePassword,
+  updateProfile
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getFirestore,
   doc,
-  getDoc,
   setDoc,
+  updateDoc,
+  getDoc,
   collection,
+  addDoc,
   onSnapshot,
-  serverTimestamp
-} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+  query,
+  where,
+  orderBy,
+  limit,
+  serverTimestamp,
+  arrayUnion
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+// Өөрийн Firebase тохиргоог энд тавина
 const firebaseConfig = {
-  apiKey: "AIzaSyATMlCzVvmD6gXW8knqtOMdOl53f-W7ho0",
-  authDomain: "bat-orgil-21802.firebaseapp.com",
-  projectId: "bat-orgil-21802",
-  storageBucket: "bat-orgil-21802.firebasestorage.app",
-  messagingSenderId: "1057153589225",
-  appId: "1:1057153589225:web:0af984923df704e2d23578"
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID"
 };
 
 const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-export const db = getFirestore(app);
-
+const auth = getAuth(app);
+const db = getFirestore(app);
 const googleProvider = new GoogleAuthProvider();
 
-function normalizePlayerPayload(uid, email, profile = {}) {
-  const area = Number(profile.area ?? profile.score ?? 0) || 0;
-  return {
-    uid,
-    email: email || profile.email || "",
-    displayName: profile.displayName || (email ? email.split("@")[0] : "Тоглогч"),
-    avatar: typeof profile.avatar === "string" && profile.avatar.length < 300000 ? profile.avatar : "",
-    area,
-    score: area,
-    walk: Number(profile.walk) || 0,
-    run: Number(profile.run) || 0,
-    bike: Number(profile.bike) || 0,
-    captures: Number(profile.captures) || 0,
-    streak: Number(profile.streak) || 0,
-    lastActiveDate: profile.lastActiveDate || null,
-    rank: profile.rank || "Хээрийн отог",
-    playerPolyJson: typeof profile.playerPolyJson === "string" ? profile.playerPolyJson : ""
-  };
+function watchAuth(cb) {
+  return onAuthStateChanged(auth, cb);
 }
 
-export async function registerWithEmail(email, password, profile = {}) {
+async function loginWithEmail(email, password) {
+  return signInWithEmailAndPassword(auth, email, password);
+}
+
+async function registerWithEmail(email, password, extra = {}) {
   const cred = await createUserWithEmailAndPassword(auth, email, password);
-  await setDoc(
-    doc(db, "players", cred.user.uid),
-    {
-      ...normalizePlayerPayload(cred.user.uid, cred.user.email, profile),
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    },
-    { merge: true }
-  );
-  return cred.user;
+  if (extra.displayName) {
+    await updateProfile(cred.user, { displayName: extra.displayName }).catch(() => {});
+  }
+  await savePlayerProfile(cred.user.uid, {
+    uid: cred.user.uid,
+    email,
+    displayName: extra.displayName || email.split("@")[0],
+    clan: extra.clan || "Хөх Тэнгэр",
+    score: extra.score || 0,
+    area: extra.area || 0
+  });
+  return cred;
 }
 
-export async function loginWithEmail(email, password) {
-  const cred = await signInWithEmailAndPassword(auth, email, password);
-  return cred.user;
-}
-
-export async function loginWithGoogle() {
+async function loginWithGoogle() {
   const cred = await signInWithPopup(auth, googleProvider);
-  const ref = doc(db, "players", cred.user.uid);
-  const snap = await getDoc(ref);
-  if (!snap.exists()) {
-    await setDoc(
-      ref,
-      {
-        ...normalizePlayerPayload(cred.user.uid, cred.user.email, {
-          displayName: cred.user.displayName || "Тоглогч"
-        }),
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
-      },
-      { merge: true }
-    );
-  }
-  return cred.user;
+  await savePlayerProfile(cred.user.uid, {
+    uid: cred.user.uid,
+    email: cred.user.email || "",
+    displayName: cred.user.displayName || "Тоглогч"
+  });
+  return cred;
 }
 
-export async function logoutUser() {
-  await signOut(auth);
+async function logoutUser() {
+  return signOut(auth);
 }
 
-export async function resetPasswordByEmail(email) {
-  const cleanEmail = String(email || "").trim();
-  if (!cleanEmail) throw new Error("Имэйл хаягаа оруулна уу.");
-  await sendPasswordResetEmail(auth, cleanEmail);
+async function resetPasswordByEmail(email) {
+  return sendPasswordResetEmail(auth, email);
 }
 
-export async function changeCurrentPassword(newPassword) {
-  if (!auth.currentUser) throw new Error("Эхлээд нэвтэрнэ үү.");
-  if (!newPassword || newPassword.length < 6) {
-    throw new Error("Шинэ нууц үг 6-аас дээш тэмдэгттэй байна.");
-  }
-  await updatePassword(auth.currentUser, newPassword);
+async function changeCurrentPassword(newPassword) {
+  if (!auth.currentUser) throw new Error("Not authenticated");
+  return updatePassword(auth.currentUser, newPassword);
 }
 
-export async function savePlayerProfile(uid, data = {}) {
-  if (!uid) throw new Error("Missing user uid");
+async function savePlayerProfile(uid, data) {
+  const ref = doc(db, "players", uid);
   await setDoc(
-    doc(db, "players", uid),
+    ref,
     {
-      ...normalizePlayerPayload(uid, data.email || auth.currentUser?.email || "", data),
+      ...data,
+      uid,
       updatedAt: serverTimestamp()
     },
     { merge: true }
   );
 }
 
-export function subscribePlayerProfile(uid, callback) {
-  if (!uid) return () => {};
+function subscribePlayerProfile(uid, cb) {
   return onSnapshot(doc(db, "players", uid), (snap) => {
-    callback(snap.exists() ? { id: snap.id, ...snap.data() } : null);
+    cb(snap.exists() ? { id: snap.id, ...snap.data() } : null);
   });
 }
 
-export function subscribeAllPlayers(callback) {
-  return onSnapshot(collection(db, "players"), (snap) => {
+function subscribeAllPlayers(cb) {
+  const q = query(collection(db, "players"), limit(200));
+  return onSnapshot(q, (snap) => {
     const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    list.sort((a, b) => (Number(b.area ?? b.score) || 0) - (Number(a.area ?? a.score) || 0));
-    callback(list);
+    cb(list);
   });
 }
 
-export function watchAuth(callback) {
-  return onAuthStateChanged(auth, callback);
+// --- ОВОГ / БАГ (CLANS) ---
+async function saveClan(clanId, clanData) {
+  const safeId = String(clanId || clanData.name || "clan")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "_");
+  const ref = doc(db, "clans", safeId);
+  const existing = await getDoc(ref);
+  await setDoc(
+    ref,
+    {
+      ...clanData,
+      id: safeId,
+      members: existing.exists()
+        ? Array.from(new Set([...(existing.data().members || []), ...(clanData.members || [])]))
+        : clanData.members || [],
+      updatedAt: serverTimestamp()
+    },
+    { merge: true }
+  );
+  return safeId;
+}
+
+async function joinClan(clanId, uid) {
+  const ref = doc(db, "clans", clanId);
+  await updateDoc(ref, {
+    members: arrayUnion(uid),
+    updatedAt: serverTimestamp()
+  });
+}
+
+function subscribeClans(cb) {
+  return onSnapshot(collection(db, "clans"), (snap) => {
+    cb(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  });
+}
+
+// --- ОВГИЙН ЧАТ ---
+async function sendClanMessage(clanId, msg) {
+  const safeId = String(clanId || "default").trim();
+  return addDoc(collection(db, "clans", safeId, "messages"), {
+    authorUid: auth.currentUser?.uid || "",
+    author: msg.author || "Тоглогч",
+    text: String(msg.text || "").slice(0, 240),
+    createdAt: serverTimestamp()
+  });
+}
+
+function subscribeClanMessages(clanId, cb) {
+  const safeId = String(clanId || "default").trim();
+  const q = query(
+    collection(db, "clans", safeId, "messages"),
+    orderBy("createdAt", "desc"),
+    limit(30)
+  );
+  return onSnapshot(q, (snap) => {
+    cb(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  });
+}
+
+// --- НАЙЗЫН ХҮСЭЛТ (FRIEND REQUESTS) ---
+async function sendFriendRequest(queryOrUid, payload = {}) {
+  const fromUid = auth.currentUser?.uid;
+  if (!fromUid) throw new Error("Not authenticated");
+
+  let toUid = payload.toUid || "";
+  if (!toUid && queryOrUid.includes("@")) {
+    const q = query(collection(db, "players"), where("email", "==", queryOrUid.trim()), limit(1));
+    const snap = await new Promise((resolve) => {
+      const unsub = onSnapshot(q, (s) => {
+        unsub();
+        resolve(s);
+      });
+    });
+    if (!snap.empty) toUid = snap.docs[0].id;
+  } else if (!toUid) {
+    toUid = queryOrUid.trim();
+  }
+
+  if (!toUid) throw new Error("Тоглогч олдсонгүй");
+
+  return addDoc(collection(db, "friendRequests"), {
+    fromUid,
+    fromName: payload.fromName || auth.currentUser.displayName || auth.currentUser.email || "Тоглогч",
+    toUid,
+    status: "pending",
+    createdAt: serverTimestamp()
+  });
+}
+
+function subscribeFriendRequests(uid, cb) {
+  const q = query(collection(db, "friendRequests"), where("toUid", "==", uid));
+  return onSnapshot(q, (snap) => {
+    cb(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  });
+}
+
+async function respondFriendRequest(reqId, accept) {
+  const ref = doc(db, "friendRequests", reqId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) return;
+  const data = snap.data();
+
+  await updateDoc(ref, {
+    status: accept ? "accepted" : "declined",
+    respondedAt: serverTimestamp()
+  });
+
+  if (accept && data.fromUid && data.toUid) {
+    await setDoc(doc(db, "players", data.toUid), { friends: arrayUnion(data.fromUid) }, { merge: true });
+    await setDoc(doc(db, "players", data.fromUid), { friends: arrayUnion(data.toUid) }, { merge: true });
+  }
+}
+
+// --- БУЛААЛТЫН ТҮҮХ (FEED) ---
+async function saveFeedEvent(uid, entry) {
+  return addDoc(collection(db, "feed"), {
+    uid,
+    text: entry.text,
+    timeLabel: entry.time || "",
+    createdAt: serverTimestamp()
+  });
+}
+
+function subscribeFeed(cb) {
+  const q = query(collection(db, "feed"), orderBy("createdAt", "desc"), limit(25));
+  return onSnapshot(q, (snap) => {
+    cb(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  });
 }
 
 window.FirebaseSync = {
-  app,
-  auth,
-  db,
-  registerWithEmail,
+  watchAuth,
   loginWithEmail,
+  registerWithEmail,
   loginWithGoogle,
   logoutUser,
   resetPasswordByEmail,
@@ -156,5 +259,14 @@ window.FirebaseSync = {
   savePlayerProfile,
   subscribePlayerProfile,
   subscribeAllPlayers,
-  watchAuth
+  saveClan,
+  joinClan,
+  subscribeClans,
+  sendClanMessage,
+  subscribeClanMessages,
+  sendFriendRequest,
+  subscribeFriendRequests,
+  respondFriendRequest,
+  saveFeedEvent,
+  subscribeFeed
 };
