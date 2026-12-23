@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taliin-ezen-v1.2.4';
+const CACHE_NAME = 'taliin-ezen-v1.2.5';
 const CORE_ASSETS = [
   './',
   './index.html',
